@@ -19,13 +19,14 @@ const task = {
 const file = { id: 'a1', mime: 'application/pdf', bytes: Uint8Array.of(0, 2, 32, 230, 255) };
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'GWorks 테스트 '));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const db = new Workspace(dir, true);
+  t.after(() => {
+    // Windows keeps the database file locked until the connection is closed.
+    if (db.db.isOpen) db.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
   db.putFile(file);
   db.save({ items: [task], deleted: [] });
-  t.after(() => {
-    if (db.db.isOpen) db.close();
-  });
   return db;
 }
 
