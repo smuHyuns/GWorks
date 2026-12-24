@@ -5494,6 +5494,22 @@ dialog footer {
   white-space: nowrap;
   letter-spacing: -0.036em;
 }
+#bar .logo .wordmark {
+  --art: url(../../assets/GWorks-wordmark.png);
+  width: 4.35em;
+  aspect-ratio: 2136 / 480;
+  background: var(--art) center / contain no-repeat;
+  position: relative;
+}
+/* Keep the blue G and brighten just the Works lettering over dark surfaces. */
+[data-theme='dark'] #bar .logo .wordmark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #f1f5ff;
+  mask: var(--art) center / contain no-repeat;
+  clip-path: polygon(17.8% 0, 100% 0, 100% 100%, 24.2% 100%);
+}
 #bar .bl .ib {
   flex-shrink: 0;
 }
