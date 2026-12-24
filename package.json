@@ -1,0 +1,53 @@
+{
+  "name": "gworks",
+  "productName": "GWorks",
+  "version": "0.1.0",
+  "private": true,
+  "author": "smuHyuns",
+  "description": "Local-first personal projects, tasks and documents for macOS and Windows",
+  "main": "src/main.cjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/store.test.cjs tests/backup.test.cjs",
+    "smoke": "electron tests/smoke.cjs",
+    "pack": "electron-builder --dir --publish never",
+    "dist:mac": "electron-builder --mac dmg --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.smuhyuns.gworks",
+    "asar": true,
+    "files": [
+      "src/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "assets/GWorks.png",
+      "artifactName": "GWorks-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "icon": "assets/GWorks.png",
+      "artifactName": "GWorks-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true
+    }
+  }
+}

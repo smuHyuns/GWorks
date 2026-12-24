@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GWorks</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <link rel="icon" href="../../assets/GWorks.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script src="archive.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div id="app">
+      <header id="bar">
+        <div class="bl">
+          <button type="button" class="ib mob" id="menub" data-a="drawer" aria-label="메뉴 열기">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <button
+            class="logo"
+            type="button"
+            data-a="home"
+            title="대시보드로 이동"
+            aria-label="GWorks 대시보드로 이동"
+          >
+            <img alt="" src="../../assets/GWorks.png" /><span>GWorks</span>
+          </button>
+          <button type="button" class="ib" id="back" data-a="back" aria-label="뒤로" title="뒤로">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          </button>
+          <button type="button" class="ib" id="fwd" data-a="fwd" aria-label="앞으로" title="앞으로">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+        <label class="bs"
+          ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6" />
+            <path d="m15.500 15.500 4.500 4.500" /></svg
+          ><input
+            id="q"
+            type="search"
+            aria-label="검색"
+            placeholder="업무, 문서, 첨부 검색"
+            autocomplete="off" /><kbd id="kbd"></kbd
+        ></label>
+        <div class="br">
+          <button type="button" class="ib mob" data-a="goSearch" aria-label="검색">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m15.500 15.500 4.500 4.500" />
+            </svg>
+          </button>
+          <button type="button" class="ib" id="appearance" aria-label="다크 모드로 전환"></button>
+          <button type="button" id="savest" data-a="savest" title="저장 상태"></button>
+          <button type="button" id="newbtn" data-a="create" aria-label="새로 만들기">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
+            ><span>새 업무</span>
+          </button>
+        </div>
+      </header>
+      <div id="scrim" data-a="drawer"></div>
+      <div id="side">
+        <div id="side-in"></div>
+        <div
+          class="rz"
+          id="rs"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="메뉴 너비"
+          tabindex="0"
+          aria-valuemin="200"
+          aria-valuemax="380"
+        ></div>
+      </div>
+      <div id="sheet">
+        <main id="main" tabindex="-1"></main>
+        <aside id="panel" tabindex="-1" aria-label="업무 상세" hidden></aside>
+        <div
+          class="rz"
+          id="rp"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="상세 패널 너비"
+          tabindex="0"
+          aria-valuemin="380"
+          aria-valuemax="760"
+        ></div>
+      </div>
+    </div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="live" class="vh-only" aria-live="polite"></div>
+  </body>
+</html>
