@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.1.1** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.1.2** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.2/GWorks-0.1.2-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.2/GWorks-0.1.2-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.2/GWorks-0.1.2-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.1.1) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.1.2) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.1.2/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
@@ -89,7 +89,9 @@ npm start
 
 ## 테스트 및 패키징
 
-`npm test`는 임시 폴더를 사용해 SQLite 트랜잭션, 폴더 복사, ZIP 호환성, 첨부파일 복원 등을 검증합니다. `npm run smoke`는 별도 프로필에서 실제 Electron 앱의 첫 화면 로드와 종료 시 저장 절차를 확인합니다.
+`npm test`는 임시 폴더를 사용해 SQLite 트랜잭션, 폴더 복사, ZIP 호환성, 첨부파일 복원 등을 검증합니다. `npm run smoke`는 별도 프로필에서 실제 앱을 실행해 달력, 프로젝트 진행률, 검색 결과, 첨부 미리보기, 백업 복원과 종료 시 저장을 확인합니다.
+
+`npm run benchmark`는 별도의 임시 작업 공간에 프로젝트 100개, 업무와 할 일 5,000개, 문서 1,000개, 복원 지점을 만듭니다. 두 번 예열하고 9회 측정한 중앙값을 표시합니다. 저장소를 열고 읽는 시간, 대시보드 갱신, 프로젝트 목록 HTML 생성, 연속 검색을 각각 측정합니다. 화면 측정값에는 브라우저가 픽셀을 그리는 시간은 포함되지 않습니다.
 
 | 설치 프로그램 | 빌드 명령 |
 | --- | --- |
