@@ -28,6 +28,11 @@ store.save({
   ],
   deleted: [],
 });
+store.putFile({
+  id: 'icon',
+  mime: 'image/png',
+  bytes: fs.readFileSync(path.join(__dirname, '..', 'assets', 'GWorks.png')),
+});
 store.close();
 let closed = false;
 const fail = (reason) => {
@@ -42,9 +47,17 @@ app.on('web-contents-created', (e, wc) => {
     if (details.level === 'error' || details.level === 3) fail(details.message);
   });
 });
-ipcMain.once('gw:ready', () => {
+ipcMain.once('gw:ready', async () => {
   console.log('GWorks renderer and database ready');
-  setImmediate(() => BrowserWindow.getAllWindows()[0].close());
+  const win = BrowserWindow.getAllWindows()[0];
+  try {
+    const checkViews = require('./renderer.cjs');
+    await win.webContents.executeJavaScript('(' + checkViews + ')()');
+    console.log('Dashboard, project, search, media and restore checks passed');
+    win.close();
+  } catch (error) {
+    fail(error);
+  }
 });
 ipcMain.once('gw:closed', (event, ok) => {
   closed = ok;

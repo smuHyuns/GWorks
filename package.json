@@ -1,7 +1,7 @@
 {
   "name": "gworks",
   "productName": "GWorks",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "author": "smuHyuns",
   "description": "Local-first personal projects, tasks and documents for macOS and Windows",
@@ -15,7 +15,8 @@
     "smoke": "electron tests/smoke.cjs",
     "pack": "electron-builder --dir --publish never",
     "dist:mac": "electron-builder --mac dmg --publish never",
-    "dist:win": "electron-builder --win nsis --x64 --publish never"
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "benchmark": "electron tests/benchmark.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

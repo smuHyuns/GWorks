@@ -160,7 +160,7 @@ const qj = (w, pair) => `‘${w}’${jo(w, pair)}`;
 /* ───────── 2. 상태 ───────── */
 const S = {
   items: new Map(),
-  blobs: new Map(),
+  fileReads: new Map(),
   urls: new Map(),
   draft: null,
   draftMode: 'write',
@@ -203,18 +203,36 @@ const get = (id) => (S.draft && S.draft.id === id ? S.draft : S.items.get(id));
 let _ix = null;
 function ix() {
   if (_ix) return _ix;
-  const o = { projects: [], works: [], todos: [], docs: [], kids: new Map(), trash: [] };
+  const o = {
+    projects: [],
+    works: [],
+    todos: [],
+    docs: [],
+    kids: new Map(),
+    trash: [],
+    byProject: new Map(),
+    quarters: new Map(),
+    done: 0,
+    searchText: new Map(),
+  };
   for (const it of S.items.values()) {
     if (it.type === 'project') o.projects.push(it);
     else if (it.deleted) o.trash.push(it);
-    else if (it.type === 'task') (it.kind === 'work' ? o.works : o.todos).push(it);
-  }
-  for (const it of S.items.values())
-    if (it.type === 'doc' && !it.deleted) {
+    else if (it.type === 'task') {
+      const key = pidOf(it) || 'none';
+      if (!o.byProject.has(key)) o.byProject.set(key, { works: [], todos: [] });
+      const list = it.kind === 'work' ? 'works' : 'todos';
+      o[list].push(it);
+      o.byProject.get(key)[list].push(it);
+      if (it.status === 'done') o.done++;
+      const q = qOf(it);
+      if (q) o.quarters.set(q, (o.quarters.get(q) || 0) + 1);
+    } else if (it.type === 'doc') {
       const k = it.parentId || it.taskId;
       if (!o.kids.has(k)) o.kids.set(k, []);
       o.kids.get(k).push(it);
     }
+  }
   for (const a of o.kids.values()) a.sort((a, b) => a.order - b.order);
   /* 살아 있는 업무에서 닿을 수 있는 문서만 센다 */
   const walk = (id) =>
@@ -222,11 +240,15 @@ function ix() {
       o.docs.push(d);
       walk(d.id);
     });
-  [...o.works, ...o.todos].forEach((t) => walk(t.id));
+  if (o.kids.size) {
+    for (const t of o.works) walk(t.id);
+    for (const t of o.todos) walk(t.id);
+  }
   o.projects.sort((a, b) => a.created - b.created);
   o.trash.sort((a, b) => b.deleted - a.deleted);
   return (_ix = o);
 }
+const projectTasks = (id) => ix().byProject.get(id) || { works: [], todos: [] };
 const kids = (id) => ix().kids.get(id) || [];
 const allDocs = (id) => kids(id).flatMap((d) => [d, ...allDocs(d.id)]);
 const byDue = (a, b) =>
@@ -253,15 +275,18 @@ const plain = (body) =>
 const hasBody = (body) => (body || []).some((b) => b.t === 'img' || (b.v || '').trim());
 
 const urgentSets = () => {
-  const { works, todos } = ix(),
+  const index = ix();
+  if (index.urgent) return index.urgent;
+  const { works, todos } = index,
     live = works.filter((t) => t.status !== 'done');
-  return {
+  index.urgent = {
     late: live.filter((t) => t.end && t.end < TODAY).sort(byDue),
     missed: todos
       .filter((t) => t.status !== 'done' && lastDay(t) < TODAY)
       .sort((a, b) => lastDay(b).localeCompare(lastDay(a)) || a.created - b.created),
     today: live.filter((t) => t.end === TODAY).sort(byDue),
   };
+  return index.urgent;
 };
 
 const native = window.gworks;
@@ -282,7 +307,7 @@ function loadWorkspace(data) {
   fileEpoch++;
   for (const url of S.urls.values()) URL.revokeObjectURL(url);
   S.urls.clear();
-  S.blobs.clear();
+  S.fileReads.clear();
   S.items = new Map(data.items.map((it) => [it.id, it]));
   S.file = data.file;
   S.before = data.before;
@@ -369,7 +394,6 @@ async function putBlob(blob) {
   pendingFiles++;
   try {
     await native.putFile({ id, mime: blob.type, bytes: new Uint8Array(await blob.arrayBuffer()) });
-    S.blobs.set(id, blob);
     return id;
   } catch (e) {
     throw new Error(whyFail(e));
@@ -378,16 +402,18 @@ async function putBlob(blob) {
   }
 }
 async function getBlob(id) {
-  if (S.blobs.has(id)) return S.blobs.get(id);
+  // Concurrent previews share one IPC request. A ZIP export must not pin every attachment.
+  if (S.fileReads.has(id)) return S.fileReads.get(id);
   const epoch = fileEpoch;
+  const request = native
+    .getFile(id)
+    .then((row) => (row && epoch === fileEpoch ? new Blob([row.bytes], { type: row.mime }) : null))
+    .catch(() => null);
+  S.fileReads.set(id, request);
   try {
-    const row = await native.getFile(id);
-    if (!row || epoch !== fileEpoch) return null;
-    const b = new Blob([row.bytes], { type: row.mime });
-    S.blobs.set(id, b);
-    return b;
-  } catch {
-    return null;
+    return await request;
+  } finally {
+    if (S.fileReads.get(id) === request) S.fileReads.delete(id);
   }
 }
 async function saveFile(name, data) {
@@ -475,18 +501,26 @@ function setSave(s, why = '') {
   renderBar();
 }
 
-async function blobURL(id) {
-  if (S.urls.has(id)) return S.urls.get(id);
-  const b = await getBlob(id);
-  if (!b) return null;
-  if (S.urls.has(id)) return S.urls.get(id);
-  const u = URL.createObjectURL(b);
-  S.urls.set(id, u);
-  return u;
+function releaseUnusedURLs() {
+  if (!S.urls.size) return;
+  const visible = new Set($$('img[data-blob],video[data-blob]').map((el) => el.dataset.blob));
+  for (const [id, url] of S.urls) {
+    if (visible.has(id)) continue;
+    URL.revokeObjectURL(url);
+    S.urls.delete(id);
+  }
 }
 function hydrateBlobs(root = document) {
+  releaseUnusedURLs();
   $$('img[data-blob]:not([src]),video[data-blob]:not([src])', root).forEach(async (el) => {
-    const u = await blobURL(el.dataset.blob);
+    const id = el.dataset.blob;
+    const epoch = fileEpoch;
+    if (!S.urls.has(id)) {
+      const blob = await getBlob(id);
+      if (epoch !== fileEpoch || !el.isConnected || el.dataset.blob !== id || el.hasAttribute('src')) return;
+      if (blob && !S.urls.has(id)) S.urls.set(id, URL.createObjectURL(blob));
+    }
+    const u = S.urls.get(id);
     if (u) el.src = u;
     else {
       const s = document.createElement('span');
@@ -892,12 +926,13 @@ function renderBar() {
   const q = $('#q');
   if (q !== document.activeElement && q.value !== S.q) q.value = S.q;
 }
+let lastSidebar = '';
 function renderSide() {
   const { projects, works, todos } = ix(),
     r = S.route,
     u = urgentSets(),
     urgent = u.late.length + u.missed.length + u.today.length,
-    doneN = [...works, ...todos].filter((t) => t.status === 'done').length;
+    doneN = ix().done;
   const item = (v, icon, label, n, unit, c = '') =>
     `<button type="button" class="nav${r.view === v ? ' cur' : ''}" data-a="nav" data-v="${v}" ${r.view === v ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n == null ? '' : `<b class="${c}" aria-label="${unit} ${n}개">${n}</b>`}</button>`;
   const docRow = (d) => {
@@ -915,20 +950,19 @@ function renderSide() {
   const proj = (p, id, list) => {
     const k = 'n-' + id,
       x = S.exp.has(k),
-      live = list.filter((t) => t.status !== 'done').sort(byDue),
-      fin = list.filter((t) => t.status === 'done').sort(byDone),
       dk = k + '-done',
-      dx = S.exp.has(dk);
+      dx = S.exp.has(dk),
+      live = x && list.filter((t) => t.status !== 'done').sort(byDue),
+      fin = x && list.filter((t) => t.status === 'done');
+    if (x && dx) fin.sort(byDone);
     return `<li data-k="${k}"><div class="tr proj${r.view === 'project' && r.arg === id ? ' cur' : ''}"><button type="button" class="tw" data-a="exp" data-v="${k}" aria-expanded="${x}" aria-label="소속 업무 ${x ? '접기' : '펼치기'}">${ic('right')}</button><button type="button" class="tl" data-a="nav" data-v="project" data-arg="${id}" title="${esc(p ? p.name : '프로젝트 없음')}">${pIcon(p)}<span>${esc(p ? p.name : '프로젝트 없음')}</span><b aria-label="프로젝트 업무 ${list.length}개">${list.length}</b></button></div>${x ? `<ul>${live.map(taskRow).join('')}${fin.length ? `<li data-k="${dk}"><div class="tr"><button type="button" class="tw" data-a="exp" data-v="${dk}" aria-expanded="${dx}" aria-label="완료한 업무 ${dx ? '접기' : '펼치기'}">${ic('right')}</button><button type="button" class="tl mut" data-a="exp" data-v="${dk}">완료 ${fin.length}개</button></div>${dx ? `<ul>${fin.map(taskRow).join('')}</ul>` : ''}</li>` : ''}${list.length ? '' : '<li class="none">아직 업무가 없습니다</li>'}</ul>` : ''}</li>`;
   };
-  const byP = (id) => works.filter((t) => (pidOf(t) || 'none') === id),
+  const byP = (id) => projectTasks(id).works,
     noneW = byP('none'),
     act = projects.filter((p) => !p.archived);
-  const qn = (q) => works.filter((t) => qOf(t) === q).length + todos.filter((t) => qOf(t) === q).length,
+  const qn = (q) => ix().quarters.get(q) || 0,
     nowQ = quarterOf(TODAY);
-  patch(
-    $('#side-in'),
-    `
+  const html = `
   <nav aria-label="화면">${item('dash', 'dash', '대시보드', urgent || null, '급한 일', 'hot')}${item('work', 'board', '프로젝트 업무', works.length, '업무')}${item('todo', 'todo', '날짜별 할 일', todos.length, '할 일')}${item('done', 'done', '완료 업무', doneN, '완료')}</nav>
   <section class="ps"><div class="sh"><button type="button" class="nav${r.view === 'projects' ? ' cur' : ''}" data-a="nav" data-v="projects">${ic('folder')}<span>프로젝트</span><b aria-label="프로젝트 ${act.length}개">${act.length}</b></button>${ib('plus', '새 프로젝트', 'newProject')}</div>
   <ul class="tree">${act.map((p) => proj(p, p.id, byP(p.id))).join('')}${noneW.length ? proj(null, 'none', noneW) : ''}</ul></section>
@@ -940,8 +974,10 @@ function renderSide() {
       return `<button type="button" data-a="nav" data-v="q" data-arg="${q}" class="${c ? 'cur' : ''}${q === nowQ ? ' now' : ''}" ${c ? 'aria-current="page"' : ''} title="${q === nowQ ? '이번 분기' : ''}" aria-label="${n}분기${q === nowQ ? ' (이번 분기)' : ''}, 업무와 할 일 ${qn(q)}개"><span>${n}분기</span><b>${qn(q)}</b></button>`;
     })
     .join('')}</div></section>
-  <nav class="low" aria-label="관리">${item('trash', 'trash', '휴지통', ix().trash.length, '휴지통 항목')}${item('prefs', 'gear', '설정 및 백업', null)}</nav>`,
-  );
+  <nav class="low" aria-label="관리">${item('trash', 'trash', '휴지통', ix().trash.length, '휴지통 항목')}${item('prefs', 'gear', '설정 및 백업', null)}</nav>`;
+  if (html === lastSidebar) return;
+  patch($('#side-in'), html);
+  lastSidebar = html;
 }
 
 /* ───────── 9. 화면 ───────── */
@@ -1038,9 +1074,17 @@ const V = {
       dn = day.filter((t) => t.status === 'done').length,
       dues =
         d === TODAY ? [] : works.filter((t) => t.end === d).sort(byDue); /* 오늘 마감은 위의 카드가 알려준다 */
+    // Only the displayed month and up to six adjacent dates can appear in this grid.
+    const first = addD(S.month + '-01', -6);
+    const last = addD(addM(S.month, 1) + '-01', 5);
+    const visible = todos.filter((t) => t.start && t.start <= last && lastDay(t) >= first);
+    const due = new Map();
+    for (const t of works) {
+      if (t.status !== 'done' && t.end >= first && t.end <= last) due.set(t.end, (due.get(t.end) || 0) + 1);
+    }
     const deco = (x) => {
-      const a = todos.filter((t) => onDay(t, x)),
-        w = works.filter((t) => t.end === x && t.status !== 'done').length,
+      const a = visible.filter((t) => onDay(t, x)),
+        w = due.get(x) || 0,
         c = (s) => a.filter((t) => t.status === s).length,
         m = ['plan', 'doing', 'done'].filter((s) => c(s));
       return {
@@ -1224,19 +1268,18 @@ const V = {
     );
   },
   projects() {
-    const { projects, works, todos } = ix(),
-      stat = (id) => {
-        const w = works.filter((t) => (pidOf(t) || 'none') === id),
-          c = (s) => w.filter((t) => t.status === s).length;
-        return {
-          w: w.length,
-          l: todos.filter((t) => (pidOf(t) || 'none') === id).length,
-          plan: c('plan'),
-          doing: c('doing'),
-          done: c('done'),
-          r: w.length ? Math.round((c('done') / w.length) * 100) : 0,
-        };
+    const { projects } = ix();
+    const stat = (id) => {
+      const { works, todos } = projectTasks(id);
+      const counts = { plan: 0, doing: 0, done: 0 };
+      for (const t of works) counts[t.status]++;
+      return {
+        ...counts,
+        w: works.length,
+        l: todos.length,
+        r: works.length ? Math.round((counts.done / works.length) * 100) : 0,
       };
+    };
     const one = (p, id) => {
       const s = stat(id);
       return `<li class="pcard" data-k="p-${id}" ${p ? `data-id="${id}" data-ctx` : ''}><div class="pt">${pIcon(p, 'lg')}<div><button type="button" class="tt" data-a="nav" data-v="project" data-arg="${id}">${esc(p ? p.name : '프로젝트 없음')}</button><p>${esc(p ? p.desc : '프로젝트를 정하지 않은 일')}</p></div>${p ? ib('dots', '더 보기', 'menu', `data-id="${id}" aria-haspopup="menu"`) : ''}</div><div class="pr"><b>${s.r}<small>%</small></b><div><span class="stack" role="img" aria-label="예정 ${s.plan}, 진행 중 ${s.doing}, 완료 ${s.done}">${s.w ? `<i class="done" style="flex:${s.done}"></i><i class="doing" style="flex:${s.doing}"></i><i class="plan" style="flex:${s.plan}"></i>` : ''}</span><span class="pc"><span>${stIcon('done')}완료 ${s.done}</span><span>${stIcon('doing')}진행 중 ${s.doing}</span><span>${stIcon('plan')}예정 ${s.plan}</span></span></div></div><p class="pn">프로젝트 업무 ${s.w}개 · 할 일 ${s.l}개</p></li>`;
@@ -1260,8 +1303,8 @@ const V = {
       p = S.items.get(id);
     if (!p && id !== 'none')
       return `<header class="vh"><h1>프로젝트</h1></header><div class="pad">${empty('이 프로젝트를 찾을 수 없습니다. 삭제됐을 수 있습니다.', '<button type="button" class="btn sm" data-a="nav" data-v="projects">프로젝트 목록</button>')}</div>`;
-    const w = ix().works.filter((t) => (pidOf(t) || 'none') === id),
-      l = ix().todos.filter((t) => (pidOf(t) || 'none') === id),
+    const { works: w, todos } = projectTasks(id),
+      l = todos.slice(),
       dn = w.filter((t) => t.status === 'done').length,
       r = w.length ? Math.round((dn / w.length) * 100) : 0;
     const by = new Map();
@@ -1318,9 +1361,12 @@ const V = {
     }</section></div>`;
   },
   search() {
-    const ws = S.q.toLowerCase().split(/\s+/).filter(Boolean),
-      hit = (t) => {
-        const h = [
+    const ws = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const { searchText } = ix();
+    const hit = (t) => {
+      let text = searchText.get(t.id);
+      if (text === undefined) {
+        text = [
           t.title,
           plain(t.body),
           projOf(t)?.name,
@@ -1330,8 +1376,10 @@ const V = {
         ]
           .join('\n')
           .toLowerCase();
-        return ws.every((w) => h.includes(w));
-      };
+        searchText.set(t.id, text);
+      }
+      return ws.every((word) => text.includes(word));
+    };
     const w = ws.length ? ix().works.filter(hit).sort(byDue) : [],
       l = ws.length
         ? ix()
@@ -1390,11 +1438,12 @@ const V = {
     <div class="acts"><button class="btn" data-a="showFolder">${ic('folder')}폴더 열기</button><button class="btn pri" data-a="switchFolder">저장 폴더 변경</button></div>
     </section>
     <section><h2>백업 내보내기</h2><p>모든 프로젝트, 업무, 할 일, 문서와 첨부 파일을 ZIP 하나로 저장합니다.</p><label class="cb"><input type="checkbox" class="ck" data-c="ztrash" ${S.zipTrash ? 'checked' : ''}>휴지통 ${c['휴지통']}개도 포함</label><button type="button" class="btn pri" data-a="exportZip">${ic('out')}ZIP으로 내보내기</button></section>
-    <section><h2>백업 불러오기</h2><p>ZIP을 고르면 내용을 먼저 보여드리고, 확인한 뒤에 지금 데이터를 바꿉니다.</p><label class="btn filebtn">${ic('in')}ZIP 고르기<input type="file" accept=".zip,application/zip" data-c="importZip" aria-label="백업 ZIP 고르기"></label>${S.before ? `<div class="bef"><p>${fDw(ymd(new Date(S.before.at)))} ${new Date(S.before.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}에 바꾸기 직전의 데이터를 보관하고 있습니다. 업무 ${countsOf(S.before.items)['프로젝트 업무']}개, 할 일 ${countsOf(S.before.items)['할 일']}개.</p><button type="button" class="btn sm" data-a="revert">${ic('undo')}직전 데이터로 되돌리기</button></div>` : ''}</section>
+    <section><h2>백업 불러오기</h2><p>ZIP을 고르면 내용을 먼저 보여드리고, 확인한 뒤에 지금 데이터를 바꿉니다.</p><label class="btn filebtn">${ic('in')}ZIP 고르기<input type="file" accept=".zip,application/zip" data-c="importZip" aria-label="백업 ZIP 고르기"></label>${S.before ? `<div class="bef"><p>${fDw(ymd(new Date(S.before.at)))} ${new Date(S.before.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}에 바꾸기 직전의 데이터를 보관하고 있습니다. 업무 ${S.before.works}개, 할 일 ${S.before.todos}개.</p><button type="button" class="btn sm" data-a="revert">${ic('undo')}직전 데이터로 되돌리기</button></div>` : ''}</section>
     </div>`;
   },
 };
 function renderMain() {
+  if (S.route.view !== 'search' && _ix?.searchText.size) _ix.searchText.clear();
   const m = $('#main'),
     v = S.route.view + (S.route.arg || '');
   const banner =
@@ -2569,6 +2618,7 @@ function dlg({ title, body, foot = '', cls = '', on }) {
   });
   d.addEventListener('close', () => {
     d.remove();
+    releaseUnusedURLs();
     if (document.activeElement === document.body) from?.isConnected ? from.focus() : refocus(sig);
   });
   return d;

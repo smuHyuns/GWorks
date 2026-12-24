@@ -79,7 +79,8 @@ class Workspace {
       }
       // A single active writer keeps the database portable after the app closes.
       db.exec('PRAGMA locking_mode=EXCLUSIVE; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;');
-      this.transaction(() => {
+      // Hand the validated snapshot to the first reader, then release it.
+      this.openingSnapshot = this.transaction(() => {
         if (!existed)
           db.exec(`
           PRAGMA application_id=${APP_ID};
@@ -89,7 +90,7 @@ class Workspace {
           CREATE TABLE meta (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
         `);
         db.prepare('SELECT id FROM blobs LIMIT 1').get();
-        this.read();
+        return this.read();
       });
       this.upsert = db.prepare(
         'INSERT INTO items VALUES(0,?,?) ON CONFLICT(slot,id) DO UPDATE SET json=excluded.json',
@@ -103,6 +104,8 @@ class Workspace {
   }
 
   transaction(fn) {
+    // A write can precede the first read (for example immediately after a copy).
+    this.openingSnapshot = null;
     this.db.exec('BEGIN EXCLUSIVE');
     try {
       const result = fn();
@@ -122,8 +125,21 @@ class Workspace {
   }
 
   read() {
+    if (this.openingSnapshot) {
+      const snapshot = this.openingSnapshot;
+      this.openingSnapshot = null;
+      return snapshot;
+    }
     const at = this.db.prepare("SELECT value FROM meta WHERE name='before'").get()?.value;
-    return { file: this.file, items: this.items(0), before: at ? { at, items: this.items(1) } : null };
+    const before = at ? { at, works: 0, todos: 0 } : null;
+    if (before) {
+      // Check the restore point without retaining or sending a second workspace over IPC.
+      for (const row of this.db.prepare('SELECT json FROM items WHERE slot=1').iterate()) {
+        const it = validate(JSON.parse(row.json));
+        if (it.type === 'task' && !it.deleted) before[it.kind === 'work' ? 'works' : 'todos']++;
+      }
+    }
+    return { file: this.file, items: this.items(0), before };
   }
 
   save({ items, deleted }) {

@@ -69,7 +69,7 @@ test('백업과 원본이 같은 ID를 써도 첨부 내용을 함께 되돌린�
   const other = { ...file, bytes: Uint8Array.of(10, 9, 8) };
   db.replace({ items: [{ ...task, title: '백업' }], files: [other] });
   assert.deepEqual(db.getFile('a1').bytes, other.bytes);
-  assert.deepEqual(db.read().before.items, [task]);
+  assert.equal(db.read().before.works, 1);
   db.close();
   const again = new Workspace(db.folder);
   assert.deepEqual(again.revert().items, [task]);
@@ -77,6 +77,32 @@ test('백업과 원본이 같은 ID를 써도 첨부 내용을 함께 되돌린�
   assert.equal(again.revert().items[0].title, '백업');
   assert.deepEqual(again.getFile('a1').bytes, other.bytes);
   again.close();
+});
+test('시작할 때 읽은 내용은 한 번만 사용하고 쓰기 이후에는 재사용하지 않는다', (t) => {
+  const db = setup(t);
+  assert.deepEqual(db.read().items, [task]);
+  db.close();
+  const opened = new Workspace(db.folder);
+  try {
+    opened.save({ items: [{ ...task, title: '저장 직후' }], deleted: [] });
+    const first = opened.read();
+    assert.equal(first.items[0].title, '저장 직후');
+    first.items[0].title = '화면에서만 수정';
+    assert.equal(opened.read().items[0].title, '저장 직후');
+  } finally {
+    opened.close();
+  }
+});
+test('이전 작업 공간은 집계만 전달하고 삭제 항목과 파일까지 복원한다', (t) => {
+  const db = setup(t);
+  const todo = { ...task, kind: 'todo', id: 't2' };
+  const trashed = { ...task, id: 't3', deleted: 123 };
+  db.save({ items: [todo, trashed], deleted: [] });
+  const { before } = db.replace({ items: [], files: [] });
+  assert.ok(before.at);
+  assert.deepEqual(before, { at: before.at, works: 1, todos: 1 });
+  assert.deepEqual(db.revert().items, [task, todo, trashed]);
+  assert.deepEqual(db.getFile('a1').bytes, file.bytes);
 });
 test('없는 폴더와 다른 프로그램 파일은 자동 교체하지 않는다', (t) => {
   const db = setup(t),
