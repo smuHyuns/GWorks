@@ -1,15 +1,52 @@
 <p align="center">
-  <img src="assets/GWorks.png" width="96" alt="GWorks">
+  <img src="assets/GWorks.png" width="76" height="76" alt="">
+</p>
+<h1 align="center">GWorks</h1>
+
+<p align="center">
+  오늘 할 일은 대시보드에 적고, 며칠에 걸친 업무는 프로젝트 보드에서 관리하세요.<br>
+  macOS와 Windows에서 계정 없이 사용할 수 있습니다. 문서와 첨부파일은 선택한 로컬 폴더에 저장됩니다.
 </p>
 
-# GWorks
+## 다운로드
 
-macOS와 Windows에서 사용하는 개인 프로젝트 관리 앱입니다. 계정이나 별도 서버 없이 업무와 첨부파일을 선택한 폴더에 저장합니다.
+**v0.1.1** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
-- 대시보드에서 오늘 할 일, 기한이 지난 업무, 진행률, 달력을 확인합니다.
-- 보드와 목록에서 프로젝트, 하위 업무, 문서와 첨부파일을 관리합니다.
-- 설명 편집기에서 블록을 드래그하거나 `⌘A` / `Ctrl+A`로 선택하고 복사, 잘라내기, 복제, 이동, 삭제할 수 있습니다.
-- 상단 아이콘으로 라이트·다크 모드를 전환하고 로고를 누르면 대시보드로 돌아갑니다.
+| 운영체제 | 설치 파일 | 설치 방법 |
+| --- | --- | --- |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/GWorks-0.1.1-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.1.1) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.1.1/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+
+> [!NOTE]
+> Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
+
+## 오늘 할 일 추가하기
+
+대시보드의 **오늘 할 일**에 짧은 메모를 적고 `Enter`를 누르세요. 끝낸 항목을 체크하면 완료 개수가 바로 바뀝니다. 달력에서 날짜를 먼저 고르면 그날의 할 일을 추가할 수 있습니다.
+
+![대시보드에서 지도 초안 인쇄하기를 추가하고 완료해 오늘 할 일이 3개 중 2개 완료로 바뀌는 과정](docs/images/today.gif)
+
+## 프로젝트 진행률 확인하기
+
+왼쪽에서 프로젝트를 선택하고 업무 카드를 열어 보세요. **상태**를 **진행 중**에서 **완료**로 바꾸면 카드가 완료 열로 이동합니다. 아래 예시에서는 서울 산책 지도 프로젝트의 업무 다섯 개 중 세 개가 끝나 진행률이 40%에서 60%로 올라갑니다.
+
+![서울 산책 지도 보드에서 북촌 산책 코스 정리를 완료하고 진행률을 확인하는 과정](docs/images/board.gif)
+
+상세 화면에서 **하위 업무**로 작업을 나누고 **첨부**에서 관련 파일을 함께 보관하세요. 왼쪽 위 GWorks 로고를 누르면 대시보드로 돌아갑니다.
+
+## 설명 블록을 한 번에 편집하기
+
+상단의 달 아이콘으로 다크 모드를 켠 뒤 업무를 전체 페이지로 열었습니다. 아래에서는 오전 산책 코스를 적은 세 블록을 한꺼번에 복제합니다.
+
+![다크 모드로 전환한 뒤 업무 설명의 소제목과 두 문단을 모두 선택해 복제하는 과정](docs/images/blocks.gif)
+
+- 설명 안에서 `⌘ A` 또는 `Ctrl + A`를 누르면 모든 블록이 선택됩니다. 일부만 선택하려면 원하는 문단에 걸쳐 드래그하세요.
+- 선택 메뉴에서 **복사**, **복제**, **삭제**를 누르거나 화살표로 순서를 바꿀 수 있습니다. `Esc`를 누르면 선택을 해제합니다.
+
+_세 GIF는 예시 프로젝트로 GWorks를 직접 실행한 화면입니다. 파란 원은 클릭 위치를 보여줍니다. 처음 실행하면 빈 작업 공간이 열립니다._
 
 ## 데이터 보관
 
@@ -39,16 +76,18 @@ macOS와 Windows에서 사용하는 개인 프로젝트 관리 앱입니다. 계
 
 앱을 완전히 종료한 후 `gworks.sqlite`를 다른 기기의 새 로컬 폴더에 복사하고, 새 기기의 **저장 폴더 변경**에서 해당 폴더를 엽니다. ZIP 백업을 사용해도 됩니다. 실시간 동기화 기능은 없으며, 두 컴퓨터에서 같은 파일을 동시에 편집하지 마세요. 파일 크기가 큰 경우에는 앱 종료 후 SQLite 파일 복사를 권장합니다.
 
-## 개발 환경
+## 소스에서 실행하기
 
-Node.js 24 이상과 npm이 필요합니다. 처음 설치할 때만 Electron 및 개발 도구를 내려받습니다.
+Node.js 24 이상과 npm이 필요합니다. 프로젝트 폴더에서 아래 순서로 실행하세요.
 
 ```sh
+git clone https://github.com/smuHyuns/GWorks.git
+cd GWorks
 npm ci
-npm test
-npm run smoke
 npm start
 ```
+
+## 테스트 및 패키징
 
 `npm test`는 임시 폴더를 사용해 SQLite 트랜잭션, 폴더 복사, ZIP 호환성, 첨부파일 복원 등을 검증합니다. `npm run smoke`는 별도 프로필에서 실제 Electron 앱의 첫 화면 로드와 종료 시 저장 절차를 확인합니다.
 
