@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.3.1** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.3.2** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.1/GWorks-0.3.1-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.1/GWorks-0.3.1-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.1/GWorks-0.3.1-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.3.1) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.3.1/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.3.2) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
@@ -83,6 +83,7 @@
 | 작업 | 사용 방법 |
 | --- | --- |
 | 셀 선택 | 셀을 가로질러 드래그하거나 첫 셀을 클릭하고 `Shift`를 누른 채 마지막 셀을 클릭하세요. |
+| 셀 정렬 | 한 칸 또는 여러 칸을 선택하고 상단의 **정렬**이나 우클릭 메뉴의 **셀 정렬**에서 왼쪽, 가운데, 오른쪽 정렬을 고르세요. **일반**을 고르면 지정한 정렬을 해제하고 기본 왼쪽 정렬로 돌아갑니다. |
 | 병합·분할 | 상단에서 **셀 병합**을 누르세요. 병합한 셀을 선택하고 **분할**을 누르면 원래 내용이 각 셀로 돌아갑니다. 병합 후 글을 고쳤다면 수정한 내용 전체가 왼쪽 위 셀에 남습니다. |
 | 표 전체 너비 | 표 오른쪽 끝의 파란 손잡이를 끌거나 상단의 **%** 버튼에서 33%, 50%, 75%, 100%를 고르세요. 손잡이를 두 번 클릭하면 본문 너비로 돌아옵니다. |
 | 행 높이 | 상단의 **%** 버튼에서 **행 간격 좁게**를 켜거나 끄세요. 긴 내용은 줄바꿈에 맞춰 높이가 늘어납니다. |
@@ -92,7 +93,15 @@
 | 이동·줄바꿈 | `Tab`과 `Shift + Tab`으로 셀을 이동하세요. 마지막 셀에서 `Tab`은 새 행을 만듭니다. `Enter`는 셀 안에서 줄을 바꾸고 `⌘ Enter` 또는 `Ctrl + Enter`는 표 아래에 문단을 만듭니다. |
 | 복사·삭제 | 여러 셀을 선택해 복사하거나 `Delete`로 내용만 비우세요. 스프레드시트에서 탭으로 구분된 값을 붙여넣을 수도 있습니다. |
 
-한 표는 최대 500행, 50열까지 지원합니다. **표가 포함된 작업 폴더나 백업은 Mac과 Windows 모두 GWorks 0.3.0 이상에서 열어 주세요.** 표 전체 너비와 행 간격 설정은 0.3.1부터 적용됩니다.
+### 머리글은 가운데로, 금액은 오른쪽으로 정렬하기
+
+머리글을 가로로 드래그하고 **정렬 → 가운데 정렬**을 고르세요. 금액이 있는 칸만 세로로 드래그한 뒤 **정렬 → 오른쪽 정렬**을 고르면 숫자의 끝자리가 맞습니다.
+
+![예상 경비 표에서 머리글은 가운데, 금액은 오른쪽으로 정렬하는 과정](docs/images/alignment.gif)
+
+정렬이 서로 다른 셀을 함께 선택하면 메뉴에 **혼합**이 표시됩니다. 셀을 병합했다가 나누면 각 칸의 정렬이 복원됩니다. 병합한 상태에서 새 정렬을 지정했다면 나눈 모든 칸에 그 정렬이 적용됩니다.
+
+한 표는 최대 500행, 50열까지 지원합니다. **표가 포함된 작업 폴더나 백업은 Mac과 Windows 모두 GWorks 0.3.0 이상에서 열어 주세요.** 표 전체 너비와 행 간격은 0.3.1부터, 셀 정렬은 0.3.2부터 적용됩니다.
 
 ## 하위 목록 만들기
 

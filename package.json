@@ -1,7 +1,7 @@
 {
   "name": "gworks",
   "productName": "GWorks",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "author": "smuHyuns",
   "description": "Local-first personal projects, tasks and documents for macOS and Windows",

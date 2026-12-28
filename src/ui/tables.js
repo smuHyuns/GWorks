@@ -1,5 +1,12 @@
 'use strict';
 
+const cellAlignment = {
+  general: { t: '일반', ic: 'alignGeneral' },
+  left: { t: '왼쪽 정렬', ic: 'alignLeft' },
+  center: { t: '가운데 정렬', ic: 'alignCenter' },
+  right: { t: '오른쪽 정렬', ic: 'alignRight' },
+};
+
 function tableToolsHTML(id) {
   const button = (action, label, icon, title = label) =>
     `<button type="button" data-grid="${action}" title="${title}" aria-label="${title}">${ic(icon)}<span>${label}</span></button>`;
@@ -7,6 +14,7 @@ function tableToolsHTML(id) {
     button('merge', '셀 병합', 'merge'),
     button('split', '분할', 'split', '셀 분할'),
     button('even', '너비 맞춤', 'even', '열 너비 맞춤'),
+    button('align', '정렬', 'alignGeneral', '셀 정렬'),
     '<i></i>',
     button('row', '행', 'plus', '아래에 행 추가'),
     button('col', '열', 'plus', '오른쪽에 열 추가'),
@@ -28,7 +36,7 @@ function tableHTML(b) {
         end < b.widths.length
           ? `<span class="grid-handle" data-edge="${end - 1}" title="드래그로 열 너비 조절 · 두 번 클릭해 너비 맞춤"></span>`
           : '';
-      return `<${tag} data-r="${r}" data-c="${c}" rowspan="${cell.rs || 1}" colspan="${cell.cs || 1}"><div class="prose cell-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" aria-label="${r + 1}행 ${c + 1}열">${editableHTML(cell)}</div>${handle}</${tag}>`;
+      return `<${tag} data-r="${r}" data-c="${c}" data-align="${TableGrid.alignment(cell)}" rowspan="${cell.rs || 1}" colspan="${cell.cs || 1}"><div class="prose cell-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" aria-label="${r + 1}행 ${c + 1}열">${editableHTML(cell)}</div>${handle}</${tag}>`;
     });
     return `<tr>${cells.join('')}</tr>`;
   });
@@ -43,6 +51,8 @@ class TableEditor {
   constructor(ed) {
     this.ed = ed;
     this.tools = $('.phd .grid-tools', ed.host.closest('#panel'));
+    this.alignButton = $('[data-grid=align]', this.tools);
+    this.alignButton.setAttribute('aria-haspopup', 'menu');
     this.bind();
   }
   reset() {
@@ -80,6 +90,7 @@ class TableEditor {
     if (this.state?.root !== root) this.state?.root.classList.remove('grid-active');
     root.classList.add('grid-active');
     this.state = { root, b, anchor, edge, area };
+    this.updateAlignment();
     this.updateWidthLabel(b.widthPct ?? 100);
     if (this.multi) {
       for (const td of $$('[data-r]', root)) {
@@ -103,6 +114,44 @@ class TableEditor {
       getSelection().removeAllRanges();
     }
   }
+  updateAlignment() {
+    const { cells } = this.state.area;
+    const first = TableGrid.alignment(cells[0].cell);
+    const current = cells.every(({ cell }) => TableGrid.alignment(cell) === first) ? first : 'mixed';
+    const btn = this.alignButton;
+    if (btn.dataset.align === current) return;
+    btn.dataset.align = current;
+    const item = cellAlignment[current];
+    $('svg', btn).outerHTML = ic(item?.ic ?? 'alignGeneral');
+    btn.title = '셀 정렬 · ' + (item?.t ?? '혼합');
+    btn.setAttribute('aria-label', btn.title);
+  }
+  alignmentMenu(at) {
+    const { root, anchor, edge, area } = this.state;
+    const field = $('.cell-text', this.slot(root, anchor));
+    const { start, end } = selectionIn(field);
+    const current = this.alignButton.dataset.align;
+    menu(
+      this.alignButton,
+      [
+        { h: current === 'mixed' ? '셀 정렬 · 혼합' : '셀 정렬' },
+        ...TableGrid.alignments.map((value) => ({
+          ...cellAlignment[value],
+          on: current === value,
+          fn: () => {
+            if (!root.isConnected) return;
+            const changed = TableGrid.align(area, value);
+            if (changed) for (const td of $$('.cell-on', root)) td.dataset.align = value;
+            field.focus({ preventScroll: true });
+            if (area.cells.length > 1) this.select(root, anchor, edge);
+            else placeText(field, start, end);
+            if (changed) this.ed.commit();
+          },
+        })),
+      ],
+      at,
+    );
+  }
   refresh(pos, edge = pos) {
     const { root, b } = this.state,
       scroll = $('.grid-scroll', root).scrollLeft;
@@ -125,6 +174,7 @@ class TableEditor {
   action(action, btn, at) {
     const { root, b, area, anchor, edge } = this.state;
     const pos = { r: area.r, c: area.c };
+    if (action === 'align') return this.alignmentMenu(at);
     if (action === 'merge') {
       TableGrid.merge(b, area);
       this.refresh(pos);
@@ -173,6 +223,11 @@ class TableEditor {
       menu(
         btn,
         [
+          {
+            t: '셀 정렬',
+            ic: cellAlignment[this.alignButton.dataset.align]?.ic ?? 'alignGeneral',
+            fn: () => this.alignmentMenu(at),
+          },
           { t: '셀 병합', ic: 'merge', off: !this.multi, fn: () => this.action('merge') },
           {
             t: '셀 분할',
@@ -446,7 +501,13 @@ class TableEditor {
     while (b.widths.length < width) b.widths.push(1);
     while (b.rows.length < height) b.rows.push([]);
     for (const row of b.rows) while (row.length < b.widths.length) row.push({ t: 't', v: '' });
-    lines.forEach((line, y) => line.forEach((v, x) => (b.rows[y + area.r][x + area.c] = { t: 't', v })));
+    lines.forEach((line, y) =>
+      line.forEach((v, x) => {
+        const cell = b.rows[y + area.r][x + area.c];
+        cell.v = v;
+        delete cell.marks;
+      }),
+    );
     this.refresh({ r: area.r, c: area.c }, { r: height - 1, c: width - 1 });
   }
   bind() {

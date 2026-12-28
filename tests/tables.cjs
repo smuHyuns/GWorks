@@ -15,6 +15,16 @@ module.exports = async function checkTables() {
   const block = () => note.body.find((b) => b.t === 'table');
   const cell = (r, c) => $('.grid-wrap [data-r="' + r + '"][data-c="' + c + '"] .cell-text');
   const tool = (name) => $('[data-grid="' + name + '"]');
+  const menuAction = (label) => {
+    const item = $$('.pop button').find((button) => button.textContent === label);
+    check(item, 'Missing menu option ' + label);
+    item.click();
+  };
+  const align = (label) => {
+    tool('align').click();
+    menuAction(label);
+  };
+  const alignment = (r, c) => getComputedStyle(cell(r, c)).textAlign;
   const press = (target, kind, init = {}) =>
     target.dispatchEvent(
       new PointerEvent(kind, { pointerId: 1, bubbles: true, cancelable: true, isPrimary: true, ...init }),
@@ -104,7 +114,18 @@ module.exports = async function checkTables() {
   check(block().compact && cell(0, 0).parentElement.getBoundingClientRect().height < rowHeight, 'Compact rows');
   pickSize('100%');
   check(block().compact && tableRect().width === full, 'Row density is independent of width');
+  tool('align').click();
+  check($('.pop [aria-checked=true]')?.textContent === '일반', 'Unformatted cell defaults to General');
+  menuAction('가운데 정렬');
   type('일정');
+  check(alignment(0, 0) === 'center' && block().rows[0][0].v === '일정', 'Typing in an aligned empty header cell');
+  placeText(cell(0, 0), 1);
+  align('오른쪽 정렬');
+  check(alignment(0, 0) === 'right' && selectionIn(cell(0, 0)).start === 1, 'Right align keeps insertion point');
+  align('왼쪽 정렬');
+  check(alignment(0, 0) === 'left' && block().rows[0][0].align === 'left', 'Explicit left alignment');
+  align('일반');
+  check(!block().rows[0][0].align && tool('align').dataset.align === 'general', 'Reset to General');
   key('Tab');
   type('경로');
   key('Tab');
@@ -120,6 +141,32 @@ module.exports = async function checkTables() {
   placeText(cell(1, 0), 0, 2);
   key('e', { ctrlKey: true });
   check($('.cell-text .rt-code')?.textContent === '오전', 'Inline code in a cell');
+  pick(cell(0, 0), cell(0, 2));
+  align('가운데 정렬');
+  check(
+    ed.tables.multi &&
+      $$('.cell-on').length === 3 &&
+      [0, 1, 2].every((c) => alignment(0, c) === 'center') &&
+      alignment(1, 0) === 'left',
+    'Only the selected row is centered',
+  );
+  key('z', { ctrlKey: true });
+  check(
+    [0, 1, 2].every((c) => alignment(0, c) === 'left'),
+    'Undo entire alignment in one step',
+  );
+  key('z', { metaKey: true, shiftKey: true });
+  check(
+    [0, 1, 2].every((c) => alignment(0, c) === 'center'),
+    'Redo alignment',
+  );
+  pick(cell(0, 0), cell(1, 1));
+  tool('align').click();
+  check(
+    !$('.pop [aria-checked=true]') && tool('align').dataset.align === 'mixed',
+    'Mixed range has no false check mark',
+  );
+  key('Escape');
   // Focusing a new cell during the drag must not cancel the pointer tracker.
   const dragStart = cell(0, 0),
     dragEnd = cell(1, 1);
@@ -143,7 +190,10 @@ module.exports = async function checkTables() {
   check(cell(2, 1) && cell(1, 1).textContent === '북촌', 'Undo merge');
   key('z', { metaKey: true, shiftKey: true });
   check(!cell(2, 1) && !tool('split').disabled, 'Redo merge');
+  align('오른쪽 정렬');
+  check(alignment(1, 0) === 'right' && cell(1, 0).querySelector('.rt-code'), 'Merged cell retains formatting');
   tool('split').click();
+  check(alignment(1, 0) === 'right' && alignment(2, 1) === 'right', 'Split cells keep new alignment');
   check(
     cell(1, 0).textContent === '오전' && cell(1, 1).textContent === '북촌' && cell(1, 0).querySelector('.rt-code'),
     'Split preserves cell contents',
@@ -171,12 +221,14 @@ module.exports = async function checkTables() {
   action.click();
   check(block().widths.length === 3 && TableGrid.valid(block()), 'Delete column');
   cell(2, 0).focus();
+  align('오른쪽 정렬');
   const data = new DataTransfer();
   data.setData('text/plain', '오후\t광화문\n저녁\t서울역');
   document.activeElement.dispatchEvent(
     new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
   );
   check(cell(3, 1).textContent === '서울역' && ed.tables.multi, 'Paste spreadsheet');
+  check(block().rows[2][0].align === 'right', 'Paste values without clearing alignment');
   const copy = new DataTransfer();
   document.activeElement.dispatchEvent(
     new ClipboardEvent('copy', { clipboardData: copy, bubbles: true, cancelable: true }),
@@ -228,6 +280,15 @@ module.exports = async function checkTables() {
   key('Enter');
   check($('.grid-wrap') && document.activeElement.matches('.cell-text'), 'Table in task side panel');
   check(headerFits(), 'Table controls fit the side panel header');
+  cell(0, 0).dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 120 }),
+  );
+  menuAction('셀 정렬');
+  menuAction('가운데 정렬');
+  check(
+    alignment(0, 0) === 'center' && taskEd.tables.state.b.rows[0][0].align === 'center',
+    'Context menu in task table',
+  );
   const panelWidth = tableRect().width;
   pickSize('33%');
   check(Math.abs(tableRect().width - panelWidth * 0.33) < 2, 'Table shrinks in a narrow panel');

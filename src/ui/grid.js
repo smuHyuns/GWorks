@@ -5,6 +5,21 @@ const TableGrid = ((rich) => {
   const maxRows = 500,
     maxCols = 50;
   const blank = () => ({ t: 't', v: '' });
+  const alignments = ['general', 'left', 'center', 'right'];
+  const alignment = (cell) => (alignments.includes(cell?.align) ? cell.align : 'general');
+  function align(rect, value) {
+    if (!alignments.includes(value)) return false;
+    let changed = false;
+    for (const { cell } of rect.cells) {
+      if (alignment(cell) === value && !cell.splitAlign) continue;
+      if (value === 'general') delete cell.align;
+      else cell.align = value;
+      // A deliberate change to a merged cell applies to all its constituent cells.
+      delete cell.splitAlign;
+      changed = true;
+    }
+    return changed;
+  }
   function create(rows = 3, cols = 3) {
     return {
       header: true,
@@ -31,8 +46,16 @@ const TableGrid = ((rich) => {
           continue;
         }
         if (cell?.t !== 't' || typeof cell.v !== 'string' || cell.style != null) return false;
-        const { rs = 1, cs = 1, pieces } = cell;
+        const { rs = 1, cs = 1, pieces, splitAlign } = cell;
         if (!Number.isInteger(rs) || !Number.isInteger(cs) || rs < 1 || cs < 1 || r + rs > n || c + cs > m)
+          return false;
+        if (cell.align !== undefined && !alignments.includes(cell.align)) return false;
+        if (
+          splitAlign !== undefined &&
+          (!Array.isArray(splitAlign) ||
+            splitAlign.length !== rs * cs ||
+            splitAlign.some((value) => !alignments.includes(value)))
+        )
           return false;
         if (
           pieces !== undefined &&
@@ -108,8 +131,16 @@ const TableGrid = ((rich) => {
       head = blank();
     head.rs = bottom - r + 1;
     head.cs = right - c + 1;
+    // The top-left cell sets the merged alignment. Preserve mixed layouts on split,
+    // including empty cells which have no entries in the text offsets below.
+    const layout = [];
     const parts = [];
     for (const p of rect.cells) {
+      for (let y = p.r; y <= p.bottom; y++)
+        for (let x = p.c; x <= p.right; x++) {
+          const i = (y - p.r) * (p.cell.cs || 1) + x - p.c;
+          layout[(y - r) * head.cs + x - c] = p.cell.splitAlign?.[i] ?? alignment(p.cell);
+        }
       b.rows[p.r][p.c] = null;
       if (!p.cell.v) continue;
       if (head.v) head.v += '\n';
@@ -119,13 +150,20 @@ const TableGrid = ((rich) => {
       for (const [y, x, from, to] of pieces) parts.push([p.r - r + y, p.c - c + x, start + from, start + to]);
     }
     head.pieces = parts;
+    if (layout[0] !== 'general') head.align = layout[0];
+    if (layout.some((value) => value !== layout[0])) head.splitAlign = layout;
     b.rows[r][c] = head;
   }
   // Preserve original text and marks on split until the merged text itself is edited.
   function split(b, rect) {
     for (const { r, c, bottom, right, cell } of rect.cells) {
       if (r === bottom && c === right) continue;
-      for (let y = r; y <= bottom; y++) for (let x = c; x <= right; x++) b.rows[y][x] = blank();
+      for (let y = r; y <= bottom; y++)
+        for (let x = c; x <= right; x++) {
+          const value = cell.splitAlign?.[(y - r) * (cell.cs || 1) + x - c] ?? alignment(cell);
+          b.rows[y][x] = blank();
+          if (value !== 'general') b.rows[y][x].align = value;
+        }
       for (const [y, x, from, to] of cell.pieces || [[0, 0, 0, cell.v.length]])
         Object.assign(b.rows[r + y][c + x], rich.part(cell, from, to));
     }
@@ -160,6 +198,7 @@ const TableGrid = ((rich) => {
       } else if (index <= p[end]) {
         p[end] += delta;
         delete cell.pieces;
+        delete cell.splitAlign;
         cell.rs = p.bottom - p.r + 1;
         cell.cs = p.right - p.c + 1;
       }
@@ -195,8 +234,10 @@ const TableGrid = ((rich) => {
       .join('\n');
   }
   function markdown(b, escape) {
-    const merged = b.rows.some((row) => row.includes(null));
-    if (merged || !b.header) {
+    // Pipe tables can only express one alignment per column.
+    const columns = b.rows[0].map(alignment);
+    const needsHTML = b.rows.some((row) => row.some((cell, c) => !cell || alignment(cell) !== columns[c]));
+    if (needsHTML || !b.header) {
       const tags = { bold: 'strong', italic: 'em', code: 'code', strike: 's', underline: 'u', highlight: 'mark' };
       const html = (s, types) =>
         types.reduce((v, t) => `<${tags[t]}>${v}</${tags[t]}>`, escape(s).replace(/\n/g, '<br>'));
@@ -206,7 +247,8 @@ const TableGrid = ((rich) => {
           if (!cell) return '';
           const rs = cell.rs > 1 ? ` rowspan="${cell.rs}"` : '';
           const cs = cell.cs > 1 ? ` colspan="${cell.cs}"` : '';
-          return `<${tag}${rs}${cs}>${rich.runs(cell, html)}</${tag}>`;
+          const attr = alignment(cell) === 'general' ? '' : ` align="${alignment(cell)}"`;
+          return `<${tag}${rs}${cs}${attr}>${rich.runs(cell, html)}</${tag}>`;
         });
         return `<tr>${cells.join('')}</tr>`;
       });
@@ -218,12 +260,16 @@ const TableGrid = ((rich) => {
         row.map((cell) => rich.markdown(cell).replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ') +
         ' |',
     );
-    lines.splice(1, 0, '| ' + b.widths.map(() => '---').join(' | ') + ' |');
+    const markers = { general: '---', left: ':---', center: ':---:', right: '---:' };
+    lines.splice(1, 0, '| ' + columns.map((a) => markers[a]).join(' | ') + ' |');
     return lines.join('\n');
   }
   return {
     create,
     valid,
+    alignments,
+    alignment,
+    align,
     entries,
     range,
     merge,
