@@ -5936,6 +5936,16 @@ html[data-theme='dark'] {
 .bks .bk {
   scroll-margin-block: 12px 60px;
 }
+.bk.picked > .grip,
+.bk > .grip[data-open] {
+  opacity: 1;
+  background: var(--open);
+  color: var(--accent-ink);
+}
+.bk .note-symbol,
+.bk .note-rule {
+  cursor: pointer;
+}
 .bk.picked::after {
   content: '';
   position: absolute;

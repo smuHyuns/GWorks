@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.2.0** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.2.1** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.0/GWorks-0.2.0-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.0/GWorks-0.2.0-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.0/GWorks-0.2.0-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.0) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.0/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.1) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
@@ -72,7 +72,15 @@
 
 목록은 `Enter`로 이어 쓰고, 빈 항목에서 `Enter`를 한 번 더 누르면 일반 문단으로 돌아옵니다. 같은 문단 안에서 줄을 바꾸려면 `Shift + Enter`를 누르세요. 코드 블록에서는 입력한 기호를 그대로 유지합니다.
 
-## 설명 블록을 한 번에 편집하기
+## 블록 하나를 선택해 삭제하기
+
+문서나 업무 설명에서 블록 왼쪽의 **점 여섯 개**를 한 번 클릭하세요. 콜아웃은 💡를 눌러도 됩니다. 블록이 파랗게 선택되면 `Delete` 또는 `Backspace`로 삭제할 수 있습니다. `Esc`로 선택을 해제하고, 삭제한 블록은 `⌘ Z` 또는 `Ctrl + Z`로 되돌리세요.
+
+![콜아웃 왼쪽의 점 여섯 개를 클릭하고 Delete로 지운 뒤 되돌리기로 복구하는 과정](docs/images/delete.gif)
+
+글자를 클릭하면 해당 위치에서 편집을 계속합니다. 블록 메뉴는 점 여섯 개를 우클릭하거나 선택 도구의 **…**를 눌러 여세요. 블록을 옮길 때는 점 여섯 개를 끌면 됩니다.
+
+## 여러 블록을 한 번에 편집하기
 
 상단의 달 아이콘으로 다크 모드를 켠 뒤 업무를 전체 페이지로 열었습니다. 아래에서는 오전 산책 코스를 적은 세 블록을 한꺼번에 복제합니다.
 
@@ -81,7 +89,7 @@
 - 설명 안에서 `⌘ A` 또는 `Ctrl + A`를 누르면 모든 블록이 선택됩니다. 일부만 선택하려면 원하는 문단에 걸쳐 드래그하세요.
 - 선택 메뉴에서 **복사**, **복제**, **삭제**를 누르거나 화살표로 순서를 바꿀 수 있습니다. `Esc`를 누르면 선택을 해제합니다.
 
-_위 GIF 다섯 개는 예시 프로젝트로 GWorks를 직접 실행한 화면입니다. 파란 원은 클릭 위치를 보여줍니다. 처음 실행하면 빈 작업 공간이 열립니다._
+_위 GIF는 예시 프로젝트로 GWorks를 직접 실행한 화면입니다. 파란 원은 클릭 위치를 보여줍니다. 처음 실행하면 빈 작업 공간이 열립니다._
 
 ## 데이터 보관
 

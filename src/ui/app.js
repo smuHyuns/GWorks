@@ -1709,6 +1709,7 @@ class BlockSelection {
       'beforeend',
       `<div class="edbar rangebar" role="toolbar" aria-label="선택한 블록 편집" hidden>
       <strong role="status" aria-live="polite"></strong>
+      ${btn('menu', 'dots', '블록 메뉴')}
       ${btn('copy', 'copy', '선택한 블록 복사', '복사', mod + 'C')}
       ${btn('duplicate', dup, '선택한 블록 복제', '복제', mod + 'D')}<i></i>
       ${btn('up', 'up', '선택한 블록 위로 이동', '', 'Alt+↑') + btn('down', 'dn', '선택한 블록 아래로 이동', '', 'Alt+↓')}
@@ -1722,7 +1723,10 @@ class BlockSelection {
     if (!this.active) return;
     this.anchor = this.end = -1;
     this.host.classList.remove('has-range');
-    this.nodes.forEach((n) => n.classList.remove('picked'));
+    for (const node of $$('.bk.picked', this.host)) {
+      node.classList.remove('picked');
+      $('.grip', node).setAttribute('aria-pressed', 'false');
+    }
     this.bar.hidden = true;
     this.proxy.hidden = true;
     this.proxy.value = '';
@@ -1738,7 +1742,13 @@ class BlockSelection {
     this.anchor = a;
     this.end = b;
     this.ed.cur = this.ed.bs[b].id;
-    this.nodes.forEach((n, i) => n.classList.toggle('picked', i >= this.lo && i <= this.hi));
+    this.nodes.forEach((n, i) => {
+      const picked = i >= this.lo && i <= this.hi;
+      if (n.classList.contains('picked') === picked) return;
+      n.classList.toggle('picked', picked);
+      $('.grip', n).setAttribute('aria-pressed', String(picked));
+    });
+    $('[data-range="menu"]', this.bar).hidden = this.lo !== this.hi;
     this.host.classList.add('has-range');
     this.bar.hidden = this.proxy.hidden = false;
     $('strong', this.bar).textContent = this.hi - this.lo + 1 + '개 선택';
@@ -1748,6 +1758,11 @@ class BlockSelection {
       window.getSelection()?.removeAllRanges();
       this.focusProxy();
     }
+  }
+  openMenu() {
+    if (!this.active || this.lo !== this.hi) return;
+    const node = this.nodes[this.lo];
+    this.ed.menu($('.grip', node), node.dataset.b);
   }
   focusProxy() {
     // 실제 텍스트 입력란에 포커스를 두어 브라우저의 복사, 잘라내기, 한글 조합을 받는다.
@@ -1879,6 +1894,17 @@ class BlockSelection {
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };
+    // A held key must not keep deleting text after focus moves into the next block.
+    if (!ev.repeat) this.deleting = false;
+    if (key === 'Backspace' || key === 'Delete') {
+      if (this.deleting) return handled();
+      if (this.active || ev.target.matches('.grip')) {
+        handled();
+        this.deleting = true;
+        if (!this.active) this.pick(this.nodes.indexOf(ev.target.closest('.bk')));
+        return this.replace();
+      }
+    }
     if (mod && !ev.shiftKey && (key.toLowerCase() === 'a' || ev.code === 'KeyA')) {
       handled();
       this.pick(0, e.bs.length - 1);
@@ -1902,10 +1928,6 @@ class BlockSelection {
       handled();
       return this.leave();
     }
-    if (key === 'Backspace' || key === 'Delete') {
-      handled();
-      return this.replace();
-    }
     if (mod && (key.toLowerCase() === 'd' || ev.code === 'KeyD')) {
       handled();
       return this.duplicate();
@@ -1923,6 +1945,7 @@ class BlockSelection {
     if (ev.target !== this.proxy) return;
     if (key === 'Enter') {
       handled();
+      if (this.lo === this.hi) return this.openMenu();
       return this.replace([nb('t')]);
     }
     if (dy || key === 'ArrowLeft' || key === 'ArrowRight') {
@@ -2050,6 +2073,7 @@ class BlockSelection {
           ev.stopImmediatePropagation();
           const actions = {
             all: () => this.pick(0, this.ed.bs.length - 1),
+            menu: () => this.openMenu(),
             copy: () => this.copyButton(),
             duplicate: () => this.duplicate(),
             delete: () => this.replace(),
@@ -2062,6 +2086,14 @@ class BlockSelection {
           ev.preventDefault();
           ev.stopImmediatePropagation();
           this.suppressClick = false;
+        } else {
+          const node = ev.target.closest('.bk');
+          if (!node || ev.defaultPrevented || ev.button !== 0) return;
+          // Keep caret placement, text selection, image previews and controls native.
+          if (ev.target.closest('button,input,textarea,select,a,label,[contenteditable]')) return;
+          const sel = getSelection();
+          if (!sel.isCollapsed && node.contains(sel.anchorNode)) return;
+          this.pick(this.nodes.indexOf(node));
         }
       },
       true,
@@ -2088,10 +2120,10 @@ class Editor {
     if (!undoStacks.has(id)) undoStacks.set(id, { u: [], r: [], lbl: '', at: 0 });
     this.h = undoStacks.get(id);
     this.range = new BlockSelection(this);
+    this.range.bind();
     this.rich = new Writing(this);
     this.draw();
     this.last = this.shot();
-    this.range.bind();
     this.bind();
   }
   get it() {
@@ -2150,7 +2182,7 @@ class Editor {
         : b.t === 'code'
           ? `<div class="cdh"><select aria-label="코드 언어">${LANGS.map((l) => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm" data-e="copy">${ic('copy')}복사</button></div><textarea rows="1" class="fit" spellcheck="false" wrap="off" aria-label="코드" placeholder="코드를 적거나 붙여넣으세요">${esc('\n' + b.v)}</textarea>`
           : textHTML(b, number);
-    return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"><button type="button" class="grip" draggable="true" data-e="grip" aria-label="${n} 블록. 위아래 방향키로 순서를 바꾸고 Enter로 메뉴를 엽니다" title="끌어서 옮기기, 눌러서 메뉴">${ic('grip')}</button>${inner}</div>`;
+    return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"><button type="button" class="grip" draggable="true" data-e="grip" aria-pressed="false" aria-label="${n} 블록 선택. Delete로 삭제, 위아래 방향키로 이동, Enter로 메뉴 열기" title="클릭하여 선택 · Delete로 삭제 · 드래그로 이동 · 우클릭으로 메뉴 열기">${ic('grip')}</button>${inner}</div>`;
   }
   draw() {
     this.rich.reset();
@@ -2263,6 +2295,7 @@ class Editor {
     this.commit();
   }
   menu(btn, id) {
+    this.range.clear();
     this.cur = id;
     this.lastTa = null;
     const i = this.bs.findIndex((b) => b.id === id),
@@ -2348,7 +2381,10 @@ class Editor {
         add: () => this.add(x.dataset.t),
         undo: () => this.hop(this.h.u, this.h.r),
         redo: () => this.hop(this.h.r, this.h.u),
-        grip: () => this.menu(x, b.id),
+        grip: () => {
+          closePop(true);
+          this.range.pick(this.bs.indexOf(b));
+        },
         zoom: () => zoom(b.blob, b.cap),
         copy: () => copyText(b.v, x),
         tail: () => {
@@ -2357,6 +2393,13 @@ class Editor {
           this.insert([nb('t')]);
         },
       })[x.dataset.e]?.();
+    });
+    H.addEventListener('contextmenu', (e) => {
+      const grip = e.target.closest('.grip');
+      if (!grip) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.menu(grip, bid(e));
     });
     H.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
@@ -2377,9 +2420,9 @@ class Editor {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           this.move(id, e.key === 'ArrowUp' ? -1 : 1);
-        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        } else if (e.key === 'Enter') {
           e.preventDefault();
-          this.del(id);
+          this.menu(t, id);
         }
         return;
       }

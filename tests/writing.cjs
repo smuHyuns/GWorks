@@ -119,6 +119,50 @@ module.exports = async function checkWriting() {
   check(body().length === count * 2, 'Duplicate');
   key('Delete');
   check(body().length === count, 'Delete selection');
+  // Single-click selection uses the same deletion and undo history as a range.
+  const original = JSON.stringify(body());
+  const callout = $('.kind-callout').dataset.b;
+  $('.kind-callout .grip').click();
+  check(
+    ed.range.picked.length === 1 &&
+      ed.range.picked[0].id === callout &&
+      document.activeElement === ed.range.proxy &&
+      $('.picked .grip[aria-pressed=true]') &&
+      !$('.pop'),
+    'Grip selects one block',
+  );
+  check(key('Delete', { isComposing: true }) && body().length === count, 'Ignore deletion while composing');
+  key('Delete');
+  check(
+    body().length === count - 1 && !body().some((b) => b.id === callout) && !ed.range.active,
+    'Delete clicked callout',
+  );
+  check(!key('Delete', { repeat: true }) && body().length === count - 1, 'Holding Delete protects the next block');
+  key('z', { metaKey: true });
+  check(JSON.stringify(body()) === original, 'Undo restores text, marks and block type');
+  $('.kind-callout .note-symbol').click();
+  check(ed.range.picked[0]?.id === callout, 'Select by callout icon');
+  key('Backspace');
+  check(!$('.kind-callout'), 'Mac delete');
+  key('z', { ctrlKey: true });
+  $('.note-rule').click();
+  key('Delete');
+  check(!$('.note-rule') && body().length === count - 1, 'Select and remove divider');
+  key('z', { ctrlKey: true });
+  $('.kind-callout .grip').click();
+  $('[data-range=menu]').click();
+  check($('.pop [role=menuitem]') && !ed.range.active, 'Selected block menu');
+  key('Escape');
+  $('.kind-callout .grip').dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }),
+  );
+  check($('.pop [role=menuitem]'), 'Right-click block menu');
+  key('Escape');
+  $('.kind-callout .grip').click();
+  key('Escape');
+  check(!ed.range.active && !$('.bk.picked') && S.route.item === doc.id, 'Escape deselects within the editor');
+  $('.kind-callout .prose').click();
+  check(!ed.range.active && JSON.stringify(body()) === original, 'Editing text does not select its block');
   const markdown = toMd(doc, false);
   check(
     markdown.includes('## 오전 일정') && markdown.includes('- [x] 입장권') && markdown.includes('💡 휴관일 확인'),
@@ -135,6 +179,15 @@ module.exports = async function checkWriting() {
   go({ view: 'dash', item: 'test1', full: false }, true);
   const work = get('test1'),
     taskEd = editors.get(work.id);
+  const initialTask = JSON.stringify(work.body);
+  $('.bk .grip').click();
+  key('Delete');
+  check(
+    work.body.length === 1 && work.body[0].v === '' && document.activeElement.matches('.prose'),
+    'Deleting only task block leaves editable text',
+  );
+  key('z', { ctrlKey: true });
+  check(JSON.stringify(work.body) === initialTask, 'Restore single task block');
   taskEd.focus(work.body[0].id, 'end');
   key('Enter');
   key('b', { ctrlKey: true });
