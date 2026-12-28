@@ -6132,9 +6132,7 @@ html[data-theme='dark'] {
 }
 
 #bar .logo img {
-  border-radius: 23%;
   object-fit: contain;
-  box-shadow: 0 1px 3px #1f44841a;
 }
 .intro-icon {
   border-radius: 23%;

@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.2.1** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.2.2** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/GWorks-0.2.1-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.1) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.1/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.2) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.

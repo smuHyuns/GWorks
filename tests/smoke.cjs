@@ -1,7 +1,7 @@
 'use strict';
 // Launch the unmodified desktop app with a disposable local profile.
 // The renderer signals readiness only after its first storage read and render.
-const { app, ipcMain, BrowserWindow } = require('electron');
+const { app, ipcMain, BrowserWindow, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -28,10 +28,11 @@ store.save({
   ],
   deleted: [],
 });
+const iconBytes = fs.readFileSync(path.join(__dirname, '..', 'assets', 'GWorks.png'));
 store.putFile({
   id: 'icon',
   mime: 'image/png',
-  bytes: fs.readFileSync(path.join(__dirname, '..', 'assets', 'GWorks.png')),
+  bytes: iconBytes,
 });
 store.close();
 let closed = false;
@@ -51,6 +52,18 @@ ipcMain.once('gw:ready', async () => {
   console.log('GWorks renderer and database ready');
   const win = BrowserWindow.getAllWindows()[0];
   try {
+    // Fail if the app icon regains a rectangular background at Dock size.
+    const icon = nativeImage.createFromBuffer(iconBytes);
+    if (icon.isEmpty()) throw new Error('Missing GWorks icon');
+    const bitmap = icon.resize({ width: 64, height: 64 }).toBitmap();
+    const alpha = (x, y) => bitmap[4 * (64 * y + x) + 3];
+    for (let i = 0; i < 64; i++) {
+      if (Math.max(alpha(0, i), alpha(i, 0), alpha(63, i), alpha(i, 63)) > 3) {
+        throw new Error('The outer edge of the app icon must be transparent');
+      }
+    }
+    if (alpha(32, 32) < 240) throw new Error('The app icon is missing its paper and G');
+    console.log('App icon transparency passed');
     const checkViews = require('./renderer.cjs');
     await win.webContents.executeJavaScript('(' + checkViews + ')()');
     console.log('Dashboard, project, search, media and restore checks passed');
