@@ -53,13 +53,19 @@
 .rt-strike.rt-underline {
   text-decoration: underline line-through;
 }
-.rt-code {
-  color: var(--hotk);
-  background: var(--soft);
-  border-radius: 4px;
-  padding: 0.1em 0.24em;
-  font-family: ui-monospace, Consolas, monospace;
+.rt-code,
+.code-sample {
+  color: #b82950;
+  background: #f4f1f3;
+  border-radius: 5px;
+  padding: 0.09em 0.34em;
+  box-decoration-break: clone;
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
   font-size: 0.92em;
+}
+[data-theme='dark'] :is(.rt-code, .code-sample) {
+  color: #ffa6ba;
+  background: #403340;
 }
 .rt-highlight,
 .swatch {
@@ -191,7 +197,9 @@
   font-weight: 550;
 }
 .formats [data-format='code'] {
-  font-size: 13px;
+  width: auto;
+  padding-inline: 5px;
+  font-size: 15px;
 }
 .formats button:hover,
 .formats button[aria-pressed='true'],

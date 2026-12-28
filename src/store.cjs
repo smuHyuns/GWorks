@@ -1,5 +1,6 @@
 'use strict';
 
+const TableGrid = require('./ui/grid.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -32,8 +33,9 @@ function validate(item) {
   for (const k of ['taskId', 'pid', 'parentId', 'conflictOf']) if (item[k]) validID(item[k]);
   for (const b of item.body) {
     validID(b.id);
-    requireValue(['t', 'h', 'code', 'img'].includes(b.t));
-    if (b.t !== 'img') requireValue(typeof b.v === 'string');
+    requireValue(['t', 'h', 'code', 'img', 'table'].includes(b.t));
+    if (b.t === 'table') requireValue(TableGrid.valid(b), '표의 셀 구조가 올바르지 않습니다.');
+    else if (b.t !== 'img') requireValue(typeof b.v === 'string');
     if (b.blob) validID(b.blob);
   }
   for (const f of item.files || []) {

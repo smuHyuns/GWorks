@@ -41,10 +41,15 @@ function inlineHTML(b) {
     types.length ? '<span class="' + types.map((k) => 'rt-' + k).join(' ') + '">' + esc(s) + '</span>' : esc(s),
   );
 }
+// Chromium needs a final line box for the caret after a trailing newline.
+// A real break contributes no characters to the stored text or mark offsets.
+function editableHTML(b) {
+  return inlineHTML(b) + (b.v.endsWith('\n') ? '<br>' : '');
+}
 function textHTML(b, number) {
   const kind = Rich.kind(b);
   const field = (part, label, placeholder, cls = '') =>
-    `<div class="prose ${cls}" role="textbox" aria-multiline="true" aria-label="${label}" contenteditable="plaintext-only" spellcheck="false" data-placeholder="${placeholder}">${inlineHTML(part)}</div>`;
+    `<div class="prose ${cls}" role="textbox" aria-multiline="true" aria-label="${label}" contenteditable="plaintext-only" spellcheck="false" data-placeholder="${placeholder}">${editableHTML(part)}</div>`;
   if (kind === 'divider') return '<hr class="note-rule">';
   if (kind === 'toggle') {
     const n = b.v.indexOf('\n'),
@@ -77,7 +82,7 @@ const inlineTools = [
   ['italic', '기울임', 'I', '<em>I</em>'],
   ['underline', '밑줄', 'U', '<u>U</u>'],
   ['strike', '취소선', 'Shift+S', '<s>S</s>'],
-  ['code', '인라인 코드', 'E', '&lt;/&gt;'],
+  ['code', '인라인 코드', 'E', '<span class="code-sample">&#96;코드&#96;</span>'],
   ['highlight', '형광펜', 'Shift+H', '<span class="swatch">A</span>'],
   ['clear', '서식 지우기', '\\', 'T<sub>×</sub>'],
 ];
@@ -92,6 +97,7 @@ const commands = [
   ['quote', 'quote 인용문', '❝', '>'],
   ['bullet', 'bullet list 글머리 목록', '•', '-'],
   ['number', 'number ordered 숫자 목록', '1.', '1.'],
+  ['table', 'table grid 표 테이블', 'table', '3 × 3'],
   ['divider', 'divider line 구분선', '―', '---'],
   ['code', 'code 코드블록', '</>', '```'],
   ['img', 'image 그림 사진', 'img', ''],
@@ -114,6 +120,7 @@ class Writing {
     this.bind();
   }
   block(el) {
+    if (el.matches('.cell-text')) return this.ed.tables.cell(el);
     return this.ed.bs.find((b) => b.id === el.closest('[data-b]')?.dataset.b);
   }
   reset() {
@@ -174,6 +181,7 @@ class Writing {
   selection() {
     if (this.composing || this.slash) return;
     const el = document.activeElement;
+    if (el.matches('.cell-text') && this.ed.tables.multi) return this.close();
     if (!this.host.contains(el) || !el.matches('.prose') || this.ed.range.active) return this.close();
     const { start, end } = selectionIn(el),
       b = this.block(el);
@@ -202,7 +210,9 @@ class Writing {
   format(el, type) {
     const ed = this.ed;
     if (ed.range.active) {
-      const bs = ed.range.picked.filter((b) => Rich.editable(b) && b.v);
+      const bs = ed.range.picked
+        .flatMap((b) => (b.t === 'table' ? b.rows.flat().filter(Boolean) : [b]))
+        .filter((b) => Rich.editable(b) && b.v);
       if (!bs.length) return;
       const enable = !bs.every((b) => Rich.active(b, 0, b.v.length).has(type));
       const { anchor, end } = ed.range;
@@ -241,7 +251,7 @@ class Writing {
   }
   paint(el, b, start, end = start) {
     const value = this.segment(el, b);
-    el.innerHTML = inlineHTML(value);
+    el.innerHTML = editableHTML(value);
     if (document.activeElement === el) placeText(el, start, end);
   }
   edit(el, fragment, range = selectionIn(el)) {
@@ -271,17 +281,24 @@ class Writing {
       if (this.shortcut(el, b, pos, added)) return;
       if (value.marks || b.marks || el.firstElementChild) this.paint(el, b, pos);
     }
-    this.ed.commit('type' + b.id);
-    if (!composing && (v.startsWith('/') || this.popup)) this.query(el);
+    this.ed.commit(this.typingKey(el, b));
+    if (el.matches('.cell-text')) {
+      if (!composing) this.close();
+    } else if (!composing && (v.startsWith('/') || this.popup)) this.query(el);
+  }
+  typingKey(el, b) {
+    if (!el.matches('.cell-text')) return 'type' + b.id;
+    const { r, c } = this.ed.tables.pos(el);
+    return 'cell-' + this.ed.cur + '-' + r + '-' + c;
   }
   shortcut(el, b, pos, added) {
     if (!added || !/[ *=~\u00a0\x60]$/.test(added)) return false;
     const prefix = b.v.slice(0, pos);
-    if (Rich.kind(b) === 'text' && /[ \u00a0]$/.test(prefix)) {
+    if (!el.matches('.cell-text') && Rich.kind(b) === 'text' && /[ \u00a0]$/.test(prefix)) {
       const key = prefix.slice(0, -1),
         kind = Rich.shortcuts.get(key);
       if (kind) {
-        this.ed.commit('type' + b.id);
+        this.ed.commit(this.typingKey(el, b));
         this.command(el, kind, pos, key === '[x]');
         return true;
       }
@@ -290,7 +307,7 @@ class Writing {
     const changed = structuredClone(b);
     const end = Rich.inline(changed, pos);
     if (end == null) return false;
-    this.ed.commit('type' + b.id);
+    this.ed.commit(this.typingKey(el, b));
     Rich.replace(b, 0, b.v.length, changed);
     this.pending = { el, pos: end, on: new Set() };
     this.paint(el, b, end);
@@ -299,6 +316,7 @@ class Writing {
     return true;
   }
   query(el) {
+    if (el.matches('.cell-text')) return this.close();
     const { start, end } = selectionIn(el);
     const m = el.textContent.match(/^\/\s*([^/\n]{0,24})$/);
     if (!m || start !== end || end !== el.textContent.length || el.matches('.fold-title,.fold-note')) {
@@ -324,7 +342,7 @@ class Writing {
       options
         .map(
           ([id, , icon, hint], i) =>
-            `<button type="button" tabindex="-1" role="option" data-command="${id}" aria-selected="${i === 0}"><span class="command-icon">${['cal', 'clip', 'img'].includes(icon) ? ic(icon) : esc(icon)}</span><span>${Rich.names[id]}</span>${hint ? '<kbd>' + esc(hint) + '</kbd>' : ''}</button>`,
+            `<button type="button" tabindex="-1" role="option" data-command="${id}" aria-selected="${i === 0}"><span class="command-icon">${['cal', 'clip', 'img', 'table'].includes(icon) ? ic(icon) : esc(icon)}</span><span>${Rich.names[id]}</span>${hint ? '<kbd>' + esc(hint) + '</kbd>' : ''}</button>`,
         )
         .join('');
     p.onmousemove = (e) => {
@@ -387,6 +405,16 @@ class Writing {
         };
         picker.click();
       }
+      return;
+    }
+    if (id === 'table') {
+      if (!b.v) {
+        const table = nb('table');
+        ed.bs.splice(index, 1, table);
+        ed.draw();
+        ed.focus(table.id, 0);
+        ed.commit();
+      } else ed.add('table');
       return;
     }
     if (id === 'divider') {
@@ -499,7 +527,13 @@ class Writing {
       e.preventDefault();
       e.stopImmediatePropagation();
     };
-    const type = styleKey(e);
+    const selectedCode =
+      k === '`' &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      (ed.range.active || (el.matches('.prose') && !getSelection().isCollapsed));
+    const type = selectedCode ? 'code' : styleKey(e);
     if (type && (el.matches('.prose') || ed.range.active)) {
       handled();
       this.format(el, type);
@@ -510,7 +544,7 @@ class Writing {
       handled();
       return this.indent(el, e.shiftKey ? -1 : 1);
     }
-    if (!el.matches('.prose')) return;
+    if (!el.matches('.prose') || el.matches('.cell-text')) return;
     if (this.slash && this.slash.el !== el) this.close();
     if (this.slash) {
       const { options, index, remove } = this.slash;

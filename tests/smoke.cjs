@@ -73,6 +73,8 @@ ipcMain.once('gw:ready', async () => {
     try {
       await debuggerClient.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
       await win.webContents.executeJavaScript('(' + require('./writing.cjs') + ')()');
+      await win.webContents.executeJavaScript('(' + require('./tables.cjs') + ')()');
+      console.log('Table and inline code checks passed');
     } finally {
       debuggerClient.detach();
     }

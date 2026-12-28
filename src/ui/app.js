@@ -267,11 +267,8 @@ const onDay = (t, d) => t.start && t.start <= d && d <= lastDay(t);
 const nameOf = (t) => t.title.trim() || '제목 없음';
 const prog = (t) => (t.subs.length ? [t.subs.filter((s) => s.done).length, t.subs.length] : null);
 const taskOfDoc = (d) => get(d.taskId);
-const plain = (body) =>
-  (body || [])
-    .map((b) => (b.t === 'img' ? b.cap : b.v))
-    .filter(Boolean)
-    .join('\n');
+const blockValue = (b) => (b.t === 'table' ? TableGrid.text(b) : b.t === 'img' ? b.cap : b.v);
+const plain = (body) => (body || []).map(blockValue).filter(Boolean).join('\n');
 const hasBody = (body) => (body || []).some((b) => b.t !== 't' || b.style || (b.v || '').trim());
 
 const urgentSets = () => {
@@ -750,6 +747,10 @@ const IC = {
   doc: '<path d="M6.500 3.500h7l4 4v13h-11zM13.500 3.500v4h4M9.500 12h5M9.500 15.500h5"/>',
   clip: '<path d="m18.500 11.500-6.800 6.800a4 4 0 0 1-5.700-5.700l7.500-7.500a2.700 2.700 0 0 1 3.800 3.800l-7.300 7.300a1.300 1.300 0 0 1-1.900-1.900l6.300-6.300"/>',
   img: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17.500 4.500-4 3 2.500 3-3 4 4"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11m6-11v11"/>',
+  merge: '<path d="M4 9V4h16v5M4 15v5h16v-5M2 12h7m-3-3 3 3-3 3m16-3h-7m3-3-3 3 3 3"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M9 9l-3 3 3 3m6-6 3 3-3 3"/>',
+  even: '<path d="M3 5v14M21 5v14M12 5v14M5 12h5m4 0h5"/>',
   code: '<path d="m8.500 7.500-5 4.500 5 4.500M15.500 7.500l5 4.500-5 4.500"/>',
   text: '<path d="M5 6.500h14M5 11h14M5 15.500h9"/>',
   head: '<path d="M6.500 5v14M17.500 5v14M6.500 12h11"/>',
@@ -1666,11 +1667,11 @@ const editors = new Map(),
 const nb = (t, o = {}) => ({
   id: 'b' + uid(),
   t,
-  ...(t === 'img' ? { blob: null, cap: '' } : { v: '' }),
+  ...(t === 'table' ? TableGrid.create() : t === 'img' ? { blob: null, cap: '' } : { v: '' }),
   ...(t === 'code' ? { lang: LANGS[0] } : {}),
   ...o,
 });
-const TN = { t: '글', h: '소제목', img: '이미지', code: '코드' };
+const TN = { t: '글', h: '소제목', img: '이미지', table: '표', code: '코드' };
 /* 본문 블록 범위. 클립보드에는 텍스트와 임시 식별자만 내보내며,
    같은 창으로 붙일 때만 저장된 블록 종류와 이미지 참조를 복원한다. */
 let blockClip = null;
@@ -1682,7 +1683,7 @@ const blockText = (blocks) => {
     .map((b) => {
       const n = number(b);
       if (nested && Rich.isList(b)) return Rich.markdown(b, 3, n, true);
-      return b.t === 'img' ? b.cap || '[이미지]' : b.v;
+      return b.t === 'img' ? b.cap || '[이미지]' : blockValue(b);
     })
     .join('\n');
 };
@@ -1721,6 +1722,7 @@ class BlockSelection {
       <strong role="status" aria-live="polite"></strong>
       ${btn('menu', 'dots', '블록 메뉴')}
       ${btn('copy', 'copy', '선택한 블록 복사', '복사', mod + 'C')}
+      ${btn('inline', 'code', '인라인 코드', '인라인 코드')}
       ${btn('duplicate', dup, '선택한 블록 복제', '복제', mod + 'D')}<i></i>
       ${btn('up', 'up', '선택한 블록 위로 이동', '', 'Alt+↑') + btn('down', 'dn', '선택한 블록 아래로 이동', '', 'Alt+↓')}
       ${btn('delete', 'trash', '선택한 블록 삭제', '삭제', 'Delete')}<i></i>${btn('cancel', 'x', '선택 해제', '', 'Esc')}
@@ -1896,6 +1898,7 @@ class BlockSelection {
     }
   }
   key(ev) {
+    if (ev.target.closest('.grid-wrap')) return;
     if (ev.isComposing || ev.keyCode === 229) return;
     const key = ev.key,
       mod = (ev.metaKey || ev.ctrlKey) && !ev.altKey,
@@ -1965,6 +1968,11 @@ class BlockSelection {
     }
   }
   pointer(ev) {
+    if (ev.target.closest('.grid-wrap')) {
+      this.clear();
+      this.suppressClick = false;
+      return;
+    }
     const H = this.host,
       node = ev.target.closest('.bk');
     if (ev.button !== 0 || ev.isPrimary === false || ev.target.closest('.rangebar')) return;
@@ -2085,6 +2093,7 @@ class BlockSelection {
             all: () => this.pick(0, this.ed.bs.length - 1),
             menu: () => this.openMenu(),
             copy: () => this.copyButton(),
+            inline: () => this.ed.rich.format(this.proxy, 'code'),
             duplicate: () => this.duplicate(),
             delete: () => this.replace(),
             up: () => this.move(-1),
@@ -2097,6 +2106,7 @@ class BlockSelection {
           ev.stopImmediatePropagation();
           this.suppressClick = false;
         } else {
+          if (ev.target.closest('.grid-wrap')) return;
           const node = ev.target.closest('.bk');
           if (!node || ev.defaultPrevented || ev.button !== 0) return;
           // Keep caret placement, text selection, image previews and controls native.
@@ -2129,6 +2139,7 @@ class Editor {
     this.cur = null;
     if (!undoStacks.has(id)) undoStacks.set(id, { u: [], r: [], lbl: '', at: 0 });
     this.h = undoStacks.get(id);
+    this.tables = new TableEditor(this);
     this.bindLineTools();
     this.range = new BlockSelection(this);
     this.range.bind();
@@ -2153,7 +2164,12 @@ class Editor {
       this.host.contains(t) && t.matches('.prose,textarea,input.cap') && b
         ? selectionIn(t).start + fieldOffset(t, b)
         : null;
-    return { b: structuredClone(this.it.body), c: this.cur, p };
+    return {
+      b: structuredClone(this.it.body),
+      c: this.cur,
+      p,
+      cell: t.matches('.cell-text') && this.host.contains(t) ? this.tables.pos(t) : null,
+    };
   }
   /* E-6: 블록을 넘나드는 되돌리기. 이어서 친 글자는 한 묶음으로 센다 */
   commit(lbl) {
@@ -2179,7 +2195,7 @@ class Editor {
     this.draw();
     this.last = s;
     wrote(this.it);
-    if (s.c && this.ta(s.c)) this.focus(s.c, s.p ?? 0);
+    if (s.c && this.ta(s.c)) this.focus(s.c, s.p ?? 0, s.cell);
     else this.focus(this.bs[0]?.id, 0);
     this.tools();
     lite();
@@ -2188,15 +2204,18 @@ class Editor {
     if (Rich.kind(b) === 'toggle' && !b.v.includes('\n')) b.v += '\n';
     const n = Rich.names[Rich.kind(b)] || TN[b.t];
     const inner =
-      b.t === 'img'
-        ? `<figure>${b.blob ? `<button type="button" class="zoom" data-e="zoom" aria-label="이미지 크게 보기"><img data-blob="${esc(b.blob)}" alt="${esc(b.cap)}"></button>` : '<span class="lost">이미지가 없습니다</span>'}<input class="cap" maxlength="300" value="${esc(b.cap)}" placeholder="이미지 설명" aria-label="이미지 설명"></figure>`
-        : b.t === 'code'
-          ? `<div class="cdh"><select aria-label="코드 언어">${LANGS.map((l) => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm" data-e="copy">${ic('copy')}복사</button></div><textarea rows="1" class="fit" spellcheck="false" wrap="off" aria-label="코드" placeholder="코드를 적거나 붙여넣으세요">${esc('\n' + b.v)}</textarea>`
-          : textHTML(b, number);
+      b.t === 'table'
+        ? tableHTML(b)
+        : b.t === 'img'
+          ? `<figure>${b.blob ? `<button type="button" class="zoom" data-e="zoom" aria-label="이미지 크게 보기"><img data-blob="${esc(b.blob)}" alt="${esc(b.cap)}"></button>` : '<span class="lost">이미지가 없습니다</span>'}<input class="cap" maxlength="300" value="${esc(b.cap)}" placeholder="이미지 설명" aria-label="이미지 설명"></figure>`
+          : b.t === 'code'
+            ? `<div class="cdh"><select aria-label="코드 언어">${LANGS.map((l) => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm" data-e="copy">${ic('copy')}복사</button></div><textarea rows="1" class="fit" spellcheck="false" wrap="off" aria-label="코드" placeholder="코드를 적거나 붙여넣으세요">${esc('\n' + b.v)}</textarea>`
+            : textHTML(b, number);
     return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"${Rich.depth(b) ? ' style="--list-depth:' + Rich.depth(b) + '"' : ''}><button type="button" class="grip" draggable="true" data-e="grip" aria-pressed="false" aria-label="${n} 블록 선택. Delete로 삭제, 위아래 방향키로 이동, Enter로 메뉴 열기" title="클릭하여 선택 · Delete로 삭제 · 드래그로 이동 · 우클릭으로 메뉴 열기">${ic('grip')}</button>${inner}</div>`;
   }
   draw() {
     this.hideTools();
+    this.tables.reset();
     this.rich.reset();
     this.lastTa = null;
     this.range.clear();
@@ -2206,6 +2225,7 @@ class Editor {
       ['t', 'text'],
       ['h', 'head'],
       ['img', 'img'],
+      ['table', 'table'],
       ['code', 'code'],
     ]
       .map(
@@ -2231,7 +2251,14 @@ class Editor {
     host.addEventListener('click', (e) => {
       if (e.target.closest('.edbar')) return;
       const field = e.target.closest('.bk .prose, .bk textarea, .bk .cap');
-      if (!field || this.range.active || this.rich.composing || document.activeElement !== field) return hide();
+      if (
+        !field ||
+        field.matches('.cell-text') ||
+        this.range.active ||
+        this.rich.composing ||
+        document.activeElement !== field
+      )
+        return hide();
       const { start, end } = selectionIn(field);
       host.classList.toggle('show-tools', start === end);
     });
@@ -2260,11 +2287,12 @@ class Editor {
       q('redo').disabled = !this.h.r.length;
     }
   }
-  focus(id, pos) {
+  focus(id, pos, cell) {
     this.cur = id;
     let t = this.ta(id);
     if (!t) return this.host.querySelector(`[data-b="${id}"] .grip`)?.focus();
     const b = this.bs.find((b) => b.id === id);
+    if (b.t === 'table') return this.tables.focus(t.closest('.grid-wrap'), cell || { r: 0, c: 0 }, pos);
     let p = pos === 'end' ? (b.v?.length ?? t.value?.length ?? 0) : (pos ?? 0);
     if (t.matches('.fold-title') && b.v.includes('\n') && p > b.v.indexOf('\n')) {
       if (b.collapsed) p = b.v.indexOf('\n');
@@ -2363,7 +2391,7 @@ class Editor {
           ]
         : []),
       { sep: 1 },
-      ...Object.entries({ t: 'text', h: 'head', img: 'img', code: 'code' }).map(([t, i]) => ({
+      ...Object.entries({ t: 'text', h: 'head', img: 'img', table: 'table', code: 'code' }).map(([t, i]) => ({
         t: `아래에 ${TN[t]} 추가`,
         ic: i,
         fn: () => this.add(t),
@@ -2580,12 +2608,14 @@ function mountEditors() {
       e = editors.get(id);
     if (!e || e.host !== h) {
       e?.rich.reset();
+      e?.tables.reset();
       editors.set(id, new Editor(h, id));
     }
   });
   for (const [id, e] of editors)
     if (!e.host.isConnected) {
       e.rich.reset();
+      e.tables.reset();
       editors.delete(id);
     }
   hydrateBlobs($('#panel'));
@@ -2909,7 +2939,8 @@ function toMd(it, sub, lv = 1, plainText = false) {
   let inList = false;
   for (const b of it.body) {
     const ordinal = number(b);
-    if (b.t === 'img') o.push(`[이미지${b.cap ? ': ' + b.cap : ''}]`);
+    if (b.t === 'table') o.push(plainText ? TableGrid.text(b) : TableGrid.markdown(b, esc));
+    else if (b.t === 'img') o.push(`[이미지${b.cap ? ': ' + b.cap : ''}]`);
     else if (b.t === 'code')
       o.push('```' + (b.lang === LANGS[0] ? '' : b.lang.toLowerCase()) + '\n' + b.v + '\n```');
     else if (b.v.trim() || b.style) {
@@ -2957,7 +2988,11 @@ const toJson = (it, sub) => {
       ...(Rich.depth(b) ? { 들여쓰기: Rich.depth(b) } : {}),
       ...(b.marks ? { 서식: b.marks } : {}),
       ...(b.style === 'check' ? { 완료: b.checked } : {}),
-      ...(b.t === 'img' ? { 설명: b.cap } : { 내용: b.v }),
+      ...(b.t === 'table'
+        ? { 머리글: b.header, 열너비: b.widths, 행: b.rows }
+        : b.t === 'img'
+          ? { 설명: b.cap }
+          : { 내용: b.v }),
       ...(b.t === 'code' ? { 언어: b.lang } : {}),
     })),
     ...(sub && kids(d.id).length ? { 하위문서: kids(d.id).map(f) } : {}),

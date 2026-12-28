@@ -1,0 +1,170 @@
+.b-table {
+  margin-block: 3px 9px;
+  padding-block: 0 5px;
+}
+.b-table > .grip {
+  top: 53px;
+}
+.grid-wrap {
+  --grid-line: color-mix(in srgb, var(--line) 84%, var(--mut));
+  position: relative;
+  container-type: inline-size;
+}
+.grid-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.grid-wrap table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  border-top: 1px solid var(--grid-line);
+  border-left: 1px solid var(--grid-line);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.grid-wrap tr {
+  height: 43px;
+}
+.grid-wrap :is(th, td) {
+  position: relative;
+  text-align: left;
+  vertical-align: top;
+  padding: 0;
+  border-right: 1px solid var(--grid-line);
+  border-bottom: 1px solid var(--grid-line);
+}
+.grid-wrap th {
+  background: var(--soft);
+  color: var(--head);
+  font-weight: 660;
+}
+.grid-wrap .cell-text {
+  min-height: 42px;
+  padding: 10px 12px 9px;
+}
+.grid-wrap:focus-within .cell-on,
+.grid-wrap:has([data-open]) .cell-on {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+.grid-wrap.cell-range:focus-within .cell-on {
+  background: var(--open);
+  outline-width: 1px;
+  outline-offset: -1px;
+  caret-color: transparent;
+}
+.grid-wrap.cell-range:focus-within .cell-text::selection {
+  background: transparent;
+}
+.grid-handle {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  width: 9px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grid-handle:hover::after,
+.grid-handle:active::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 3px;
+  margin: auto;
+  background: var(--accent-ink);
+}
+.grid-wrap.resizing * {
+  cursor: col-resize;
+  user-select: none;
+}
+.grid-dock {
+  position: sticky;
+  top: 4px;
+  z-index: 4;
+  height: 46px;
+  pointer-events: none;
+}
+.grid-tools {
+  pointer-events: auto;
+  visibility: hidden;
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: var(--sh);
+  padding: 4px;
+  font-size: 13px;
+}
+.grid-wrap:focus-within .grid-tools,
+.grid-tools:has([data-open]) {
+  visibility: visible;
+}
+.grid-tools i {
+  height: 18px;
+  border-left: 1px solid var(--line);
+  margin: 0 3px;
+}
+.grid-tools button {
+  padding: 0 8px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 550;
+  border-radius: 5px;
+}
+.grid-tools button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.grid-tools button:not(:disabled):hover,
+.grid-tools button[data-open] {
+  background: var(--open);
+  color: var(--accent-ink);
+}
+.grid-tools .i {
+  width: 16px;
+  height: 16px;
+}
+.grid-tools [data-grid='more'] span {
+  display: none;
+}
+.cell-range .grid-tools [data-grid='merge']:enabled {
+  background: var(--open);
+  color: var(--accent-ink);
+}
+@container (max-width: 411px) {
+  .grid-tools button {
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .grid-tools :is([data-grid='merge'], [data-grid='split'], [data-grid='even']) svg {
+    display: none;
+  }
+}
+@container (max-width: 306px) {
+  .grid-tools {
+    font-size: 12px;
+    gap: 0;
+  }
+  .grid-tools button {
+    padding: 0 4px;
+  }
+  .grid-tools i {
+    display: none;
+  }
+}

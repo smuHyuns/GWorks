@@ -1,0 +1,101 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const Grid = require('../src/ui/grid.js');
+const { writeBackup, unpackBackup } = require('../src/ui/archive.js');
+const Rich = require('../src/ui/format.js');
+const pos = (r, c) => ({ r, c });
+
+test('백업 ZIP에서 병합, 열 너비와 인라인 코드가 유지된다', async () => {
+  const table = { id: 'table1', t: 'table', ...Grid.create() };
+  table.rows[1][1].v = 'map.svg';
+  Rich.format(table.rows[1][1], 'code', 0, 7);
+  Grid.merge(table, Grid.range(table, pos(1, 0), pos(2, 1)));
+  table.widths = Grid.resize(table.widths, 0, 45, 650);
+  const items = [{ id: 'doc1', type: 'doc', taskId: 't1', title: '일정', files: [], body: [table] }];
+  const zip = await writeBackup(items, () => {
+    throw Error('unexpected attachment');
+  });
+  const restored = await unpackBackup(zip, { mkDoc: () => ({}) });
+  assert.deepEqual(restored.items, items);
+  assert.ok(Grid.valid(restored.items[0].body[0]));
+});
+
+test('사각형 병합과 분할로 한글, 빈 칸, 줄바꿈과 인라인 서식을 보존한다', () => {
+  const g = Grid.create();
+  g.rows[0][0].v = '지역';
+  g.rows[1][0].v = '한옥\n마을';
+  g.rows[1][1].v = 'test';
+  Rich.format(g.rows[1][1], 'code', 0, 4);
+  const initial = structuredClone(g);
+  Grid.merge(g, Grid.range(g, pos(1, 1), pos(0, 0)));
+  assert.ok(Grid.valid(g));
+  assert.equal(g.rows[0][0].v, '지역\n한옥\n마을\ntest');
+  assert.match(
+    Grid.markdown(g, (s) => s),
+    /rowspan="2" colspan="2".*<code>test<\/code>/,
+  );
+  const expanded = Grid.range(g, pos(1, 2), pos(1, 1));
+  assert.deepEqual(
+    [expanded.r, expanded.c, expanded.bottom, expanded.right, expanded.cells.length],
+    [0, 0, 1, 2, 3],
+  );
+  Grid.merge(g, expanded);
+  Grid.split(g, Grid.range(g, pos(1, 2)));
+  assert.deepEqual(g, initial);
+  Grid.merge(g, Grid.range(g, pos(0, 0), pos(1, 1)));
+  Rich.replace(g.rows[0][0], 0, 2, { v: '장소' });
+  Grid.split(g, Grid.range(g, pos(0, 0)));
+  assert.equal(g.rows[0][0].v, '장소\n한옥\n마을\ntest');
+  assert.equal(g.rows[1][0].v, '');
+});
+test('병합 영역 중간에 행과 열을 추가하거나 첫 좌표를 지워도 겹치지 않는다', () => {
+  const g = Grid.create();
+  g.rows[0][0].v = '계획';
+  Grid.merge(g, Grid.range(g, pos(0, 0), pos(1, 1)));
+  for (const axis of ['row', 'col']) {
+    assert.ok(Grid.change(g, axis, 1, 1));
+    assert.ok(Grid.valid(g));
+    assert.ok(Grid.change(g, axis, 0, -1));
+    assert.ok(Grid.valid(g));
+  }
+  assert.equal(g.rows[0][0].v, '계획');
+  assert.equal(g.rows[0][0].rs, 2);
+  assert.equal(g.rows[0][0].cs, 2);
+  for (const axis of ['row', 'col']) {
+    for (let i = 0; i < 2; i++) assert.ok(Grid.change(g, axis, 0, -1));
+    assert.equal(Grid.change(g, axis, 0, -1), false);
+    assert.ok(Grid.valid(g));
+  }
+});
+test('선택 열의 너비만 균등화하고 경계 이동 시 전체 폭을 유지한다', () => {
+  const g = Grid.create();
+  g.widths = Grid.resize(g.widths, 1, 60, 600);
+  assert.deepEqual(g.widths, [1, 1.3, 0.7]);
+  g.widths = Grid.resize(g.widths, 0, -1200, 600);
+  assert.ok(g.widths[0] >= 0.32);
+  const last = g.widths[2];
+  Grid.distribute(g, 0, 1);
+  assert.equal(g.widths[0], g.widths[1]);
+  assert.equal(g.widths[2], last);
+  Grid.distribute(g);
+  assert.deepEqual(g.widths, [1, 1, 1]);
+});
+test('손상된 표는 거부하고 빈 칸과 구분 기호를 내보낸다', () => {
+  const g = Grid.create(2, 2);
+  g.rows[0][1].v = 'A|B';
+  g.rows[1][1].v = '2026';
+  assert.equal(Grid.text(g), '\tA|B\n\t2026');
+  assert.equal(
+    Grid.markdown(g, (s) => s),
+    '|  | A\\|B |\n| --- | --- |\n|  | 2026 |',
+  );
+  assert.ok(!Grid.valid({ ...g, widths: [0, 1] }));
+  assert.ok(!Grid.valid({ ...g, widths: ['2', 1] }));
+  g.rows[0][0].cs = 2;
+  assert.ok(!Grid.valid(g));
+  g.rows[0][1] = null;
+  assert.ok(Grid.valid(g));
+  g.rows[0][0].cs = 999;
+  assert.ok(!Grid.valid(g));
+});

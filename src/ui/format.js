@@ -18,6 +18,7 @@ const Rich = (() => {
     toggle: '토글',
     divider: '구분선',
     code: '코드',
+    table: '표',
     img: '이미지',
     file: '파일',
     date: '날짜',
@@ -127,6 +128,7 @@ const Rich = (() => {
     return setMarks({ v }, list);
   }
   function replace(b, from, to, fragment) {
+    if (b.pieces && b.v.slice(from, to) !== fragment.v) delete b.pieces;
     if (!marks(b).length && !marks(fragment).length) {
       b.v = b.v.slice(0, from) + fragment.v + b.v.slice(to);
       delete b.marks;
