@@ -57,9 +57,33 @@ module.exports = async function checkViews() {
   check(search('숲길'), 'Restore document');
   go({ view: 'project', arg: project.id, item: null }, true);
   check(!ix().searchText.size && $('.prate b').textContent === '0%', 'Initial progress');
+  const panelOpen = () =>
+    S.route.item === work.id && !S.route.full && !$('#panel').hidden && !!$('#side .task.cur[data-id="test1"]');
+  $('.card .next').click();
+  check(
+    panelOpen() && $('#side .task.cur .tw').getAttribute('aria-expanded') === 'true',
+    'Card summary opens panel and expands task tree',
+  );
+  go({ view: 'work', item: null }, true);
+  $('.card [data-a=star]').click();
+  check(!S.route.item && work.star, 'Star does not open task');
+  $('.card [data-a=star]').click();
+  $('.card [data-a=cardDocs]').click();
+  check(!S.route.item && $('.card .cd'), 'Document controls still work');
+  $('.card > .tt').click();
+  check(panelOpen(), 'Work title opens the side panel');
+  go({ item: null }, true);
+  $('[data-a=layout][data-v=list]').click();
+  $('.lrow .meta').click();
+  check(panelOpen(), 'List row opens the side panel');
+  go({ item: null }, true);
+  $('[data-a=layout][data-v=board]').click();
+  go({ view: 'project', arg: project.id, item: null }, true);
   setStatus(work, 'done');
   render();
   check($('.prate b').textContent === '100%' && ix().done === 1, 'Completed progress');
+  $('.card.done').click();
+  check(panelOpen(), 'Completed work is visible in the sidebar');
   go({ view: 'dash', item: null }, true);
   check(!$('.gc .tdy u') && !urgentSets().today.length, 'Removed deadline marker');
   work.pid = null;

@@ -36,7 +36,7 @@ store.putFile({
 store.close();
 let closed = false;
 const fail = (reason) => {
-  console.error(reason);
+  console.error(reason.stack || reason);
   app.exit(1);
 };
 const timeout = setTimeout(() => fail('Renderer startup or close timed out'), 20000);
@@ -54,6 +54,8 @@ ipcMain.once('gw:ready', async () => {
     const checkViews = require('./renderer.cjs');
     await win.webContents.executeJavaScript('(' + checkViews + ')()');
     console.log('Dashboard, project, search, media and restore checks passed');
+    await win.webContents.executeJavaScript('(' + require('./writing.cjs') + ')()');
+    console.log('Document and task editor checks passed');
     win.close();
   } catch (error) {
     fail(error);

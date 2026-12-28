@@ -272,7 +272,7 @@ const plain = (body) =>
     .map((b) => (b.t === 'img' ? b.cap : b.v))
     .filter(Boolean)
     .join('\n');
-const hasBody = (body) => (body || []).some((b) => b.t === 'img' || (b.v || '').trim());
+const hasBody = (body) => (body || []).some((b) => b.t !== 't' || b.style || (b.v || '').trim());
 
 const urgentSets = () => {
   const index = ix();
@@ -316,9 +316,10 @@ function loadWorkspace(data) {
   S.q = '';
   S.tmp = {};
   S.imp = null;
+  for (const e of editors.values()) e.rich.reset();
   editors.clear();
   undoStacks.clear();
-  blockClip = null;
+  inlineClip = blockClip = null;
   S.openDesc.clear();
   S.sec.clear();
   S.urgent = null;
@@ -1014,7 +1015,7 @@ const card = (t, x, o = {}) => {
   const dt = docs.length
     ? `<button type="button" class="dt" data-a="cardDocs" data-v="${k}" aria-expanded="${op}">${ic('doc')}문서 ${docs.length}${ic('down', 'cv')}</button>`
     : `<button type="button" class="dt hov" data-a="newDoc" data-id="${t.id}">${ic('doc')}문서 만들기</button>`;
-  return `<li class="card ${t.status}${on(t)}" data-k="${x}-${t.id}" data-id="${t.id}" data-ctx draggable="true" data-dnd="card"><div class="ch">${o.proj === false ? (q ? `<span class="qt">${qShort(q)}</span>` : '') : pTag(t)}<span class="sp"></span>${starBtn(t)}${ib('dots', '더 보기', 'menu', `data-id="${t.id}" aria-haspopup="menu"`)}</div><button type="button" class="tt" data-a="open" data-id="${t.id}">${esc(nameOf(t))}</button>${t.status === 'done' ? '' : nextSub(t)}<div class="cm">${t.start || t.end ? `<span class="per">${periodText(t)}</span>` : ''}${near ? chip(d) : ''}${o.proj === false || o.q === false || !q ? '' : `<span class="qt">${qShort(q)}</span>`}${p ? '' : dt}</div>${p ? `<div class="cf">${bar(p)}${dt}</div>` : ''}${op && docs.length ? `<ul class="cd">${docs.map((d) => `<li><button type="button" data-a="open" data-id="${d.id}">${ic('doc')}<span>${esc(d.title || '제목 없음')}</span><time>${fWhen(editedOf(d))}</time></button></li>`).join('')}<li><button type="button" data-a="newDoc" data-id="${t.id}">${ic('plus')}<span>새 문서</span></button></li></ul>` : ''}</li>`;
+  return `<li class="card ${t.status}${on(t)}" data-k="${x}-${t.id}" data-id="${t.id}" data-ctx data-open-task draggable="true" data-dnd="card"><div class="ch">${o.proj === false ? (q ? `<span class="qt">${qShort(q)}</span>` : '') : pTag(t)}<span class="sp"></span>${starBtn(t)}${ib('dots', '더 보기', 'menu', `data-id="${t.id}" aria-haspopup="menu"`)}</div><button type="button" class="tt" data-a="open" data-id="${t.id}">${esc(nameOf(t))}</button>${t.status === 'done' ? '' : nextSub(t)}<div class="cm">${t.start || t.end ? `<span class="per">${periodText(t)}</span>` : ''}${near ? chip(d) : ''}${o.proj === false || o.q === false || !q ? '' : `<span class="qt">${qShort(q)}</span>`}${p ? '' : dt}</div>${p ? `<div class="cf">${bar(p)}${dt}</div>` : ''}${op && docs.length ? `<ul class="cd">${docs.map((d) => `<li><button type="button" data-a="open" data-id="${d.id}">${ic('doc')}<span>${esc(d.title || '제목 없음')}</span><time>${fWhen(editedOf(d))}</time></button></li>`).join('')}<li><button type="button" data-a="newDoc" data-id="${t.id}">${ic('plus')}<span>새 문서</span></button></li></ul>` : ''}</li>`;
 };
 function board(list, key, o = {}) {
   return `<div class="board">${['plan', 'doing', 'done']
@@ -1035,7 +1036,7 @@ function board(list, key, o = {}) {
 const listRow = (t, x) => {
   const p = prog(t),
     s = plain(t.body).replace(/\s+/g, ' ').slice(0, 120);
-  return `<li class="lrow${on(t)}" data-k="${x}-${t.id}" data-id="${t.id}" data-ctx>${stBtn(t, x === 'l' ? 'ico' : '')}<div class="tb"><div class="wt"><button type="button" class="tt" data-a="open" data-id="${t.id}">${esc(nameOf(t))}</button></div>${s ? `<p class="sum">${esc(s)}</p>` : ''}<div class="meta">${pTag(t)}${qOf(t) ? `<span>${qShort(qOf(t))}</span>` : ''}${t.start || t.end ? `<span>${periodText(t)}</span>` : ''}${t.files.length ? `<span class="fc">${ic('clip')}${t.files.length}</span>` : ''}</div></div>${p ? bar(p) : '<span class="prog"></span>'}<span class="dcol">${dueInfo(t)?.c ? chip(dueInfo(t)) : ''}</span>${starBtn(t)}${ib('dots', '더 보기', 'menu', `data-id="${t.id}" aria-haspopup="menu"`, 'hov')}</li>`;
+  return `<li class="lrow${on(t)}" data-k="${x}-${t.id}" data-id="${t.id}" data-ctx${x === 'l' ? ' data-open-task' : ''}>${stBtn(t, x === 'l' ? 'ico' : '')}<div class="tb"><div class="wt"><button type="button" class="tt" data-a="open" data-id="${t.id}">${esc(nameOf(t))}</button></div>${s ? `<p class="sum">${esc(s)}</p>` : ''}<div class="meta">${pTag(t)}${qOf(t) ? `<span>${qShort(qOf(t))}</span>` : ''}${t.start || t.end ? `<span>${periodText(t)}</span>` : ''}${t.files.length ? `<span class="fc">${ic('clip')}${t.files.length}</span>` : ''}</div></div>${p ? bar(p) : '<span class="prog"></span>'}<span class="dcol">${dueInfo(t)?.c ? chip(dueInfo(t)) : ''}</span>${starBtn(t)}${ib('dots', '더 보기', 'menu', `data-id="${t.id}" aria-haspopup="menu"`, 'hov')}</li>`;
 };
 
 function calGrid(ym, act, deco, sel) {
@@ -1372,7 +1373,7 @@ const V = {
           projOf(t)?.name,
           ...t.subs.map((s) => s.name),
           ...t.files.map((f) => f.name),
-          ...allDocs(t.id).flatMap((d) => [d.title, plain(d.body)]),
+          ...allDocs(t.id).flatMap((d) => [d.title, plain(d.body), ...(d.files || []).map((f) => f.name)]),
         ]
           .join('\n')
           .toLowerCase();
@@ -1530,7 +1531,7 @@ const P = {
     return `<section class="d-docs" data-k="s-docs"><div class="dh"><h3>${it.type === 'doc' ? '안에 든 문서' : '하위 문서'}</h3><span class="sp"></span><button type="button" class="btn sm" data-a="newDoc" data-id="${it.id}">${ic('plus')}새 문서</button></div><ul class="dtree">${docTree(it.id)}</ul></section>`;
   },
   files(t) {
-    if (!t.files.length) return '';
+    if (!t.files?.length) return '';
     return `<section class="d-files" data-k="s-files"><div class="dh"><h3>첨부</h3><span class="sp"></span><label class="btn sm filebtn">${ic('plus')}파일 추가<input type="file" multiple data-c="attach" data-id="${t.id}" aria-label="첨부 파일 고르기"></label></div><ul class="files">${t.files
       .map((f) => {
         const [k, i] = FK(f);
@@ -1546,7 +1547,7 @@ const P = {
     if (t && !hasBody(it.body) && !sec(it, 'desc')) c.push(b('desc', 'text', '설명'));
     if (t && !it.subs.length && !sec(it, 'subs')) c.push(b('subs', 'todo', '하위 업무'));
     if (!kids(it.id).length) c.push(b('docs', 'doc', '문서'));
-    if (t && !it.files.length)
+    if (!it.files?.length)
       c.push(
         `<label class="btn sm filebtn">${ic('clip')}첨부<input type="file" multiple data-c="attach" data-id="${it.id}" aria-label="첨부 파일 고르기"></label>`,
       );
@@ -1592,6 +1593,8 @@ function renderPanel() {
   app.classList.toggle('full', !!it && S.route.full);
   $('#main').inert = !!it && (S.route.full || innerWidth <= 760);
   if (!it) {
+    for (const editor of editors.values()) editor.rich.reset();
+    editors.clear();
     el.innerHTML = '';
     el.hidden = true;
     return;
@@ -1625,7 +1628,7 @@ function renderPanel() {
   let body;
   if (imp) body = importPicker();
   else if (doc)
-    body = `<div class="dl">${title}<p class="dmeta" id="dmeta">${docMeta(it)}</p>${P.desc(it)}${P.docs(it)}${P.add(it)}</div>`;
+    body = `<div class="dl">${title}<p class="dmeta" id="dmeta">${docMeta(it)}</p>${P.desc(it)}${P.docs(it)}${P.files(it)}${P.add(it)}</div>`;
   else if (S.route.full)
     body = `<div class="dl">${title}${P.desc(it)}${P.docs(it)}${P.files(it)}${P.add(it)}</div><div class="dr2">${P.info(it)}${P.subs(it)}</div>`;
   else
@@ -1671,7 +1674,7 @@ const TN = { t: '글', h: '소제목', img: '이미지', code: '코드' };
 /* 본문 블록 범위. 클립보드에는 텍스트와 임시 식별자만 내보내며,
    같은 창으로 붙일 때만 저장된 블록 종류와 이미지 참조를 복원한다. */
 let blockClip = null;
-const cloneBlocks = (blocks) => blocks.map((b) => ({ ...b, id: 'b' + uid() }));
+const cloneBlocks = (blocks) => structuredClone(blocks).map((b) => ({ ...b, id: 'b' + uid() }));
 const blockText = (blocks) => blocks.map((b) => (b.t === 'img' ? b.cap || '[이미지]' : b.v)).join('\n');
 class BlockSelection {
   constructor(editor) {
@@ -1849,13 +1852,13 @@ class BlockSelection {
       const i = e.bs.findIndex((b) => b.id === e.cur),
         old = e.bs[i],
         t = ev.target;
-      if (old && /^[th]$/.test(old.t) && t.matches('.bk textarea')) {
-        const arr = [],
-          before = old.v.slice(0, t.selectionStart),
-          after = old.v.slice(t.selectionEnd);
-        if (before) arr.push({ ...old, v: before });
+      if (Rich.editable(old) && t.matches('.prose')) {
+        const { start, end } = selectionIn(t),
+          offset = fieldOffset(t, old);
+        const arr = [];
+        if (offset + start) arr.push({ ...old, marks: undefined, ...Rich.part(old, 0, offset + start) });
         arr.push(...news);
-        if (after) arr.push(nb(old.t, { v: after }));
+        if (offset + end < old.v.length) arr.push(nb('t', Rich.part(old, offset + end)));
         e.bs.splice(i, 1, ...arr);
         e.draw();
         e.focus(news.at(-1).id, 'end');
@@ -1883,10 +1886,11 @@ class BlockSelection {
     }
     const dy = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
     if (!this.active) {
-      if (dy && ev.shiftKey && !mod && !ev.altKey && ev.target.matches('.bk textarea,.cap')) {
+      if (dy && ev.shiftKey && !mod && !ev.altKey && ev.target.matches('.bk textarea,.cap,.prose')) {
         const t = ev.target,
           i = this.nodes.indexOf(t.closest('.bk'));
-        if (this.nodes[i + dy] && (dy < 0 ? t.selectionStart === 0 : t.selectionEnd === t.value.length)) {
+        const range = selectionIn(t);
+        if (this.nodes[i + dy] && (dy < 0 ? range.start === 0 : range.end === range.length)) {
           handled();
           this.pick(i, i + dy);
           this.nodes[i + dy].scrollIntoView({ block: 'nearest' });
@@ -1941,7 +1945,7 @@ class BlockSelection {
     }
     this.suppressClick = false;
     this.clear();
-    if (i < 0 || ev.pointerType === 'touch' || ev.target.closest('.grip,.cdh')) return;
+    if (i < 0 || ev.pointerType === 'touch' || ev.target.closest('.grip,.cdh,.fold-switch,.note-check')) return;
     const abort = new AbortController(),
       opt = { capture: true, signal: abort.signal };
     let on = false,
@@ -2084,6 +2088,7 @@ class Editor {
     if (!undoStacks.has(id)) undoStacks.set(id, { u: [], r: [], lbl: '', at: 0 });
     this.h = undoStacks.get(id);
     this.range = new BlockSelection(this);
+    this.rich = new Writing(this);
     this.draw();
     this.last = this.shot();
     this.range.bind();
@@ -2096,12 +2101,16 @@ class Editor {
     return this.it.body;
   }
   ta(id) {
-    return this.host.querySelector(`[data-b="${id}"] textarea,[data-b="${id}"] input.cap`);
+    return this.host.querySelector('[data-b="' + id + '"]')?.querySelector('.prose,textarea,input.cap');
   }
   shot() {
     const t = document.activeElement,
-      on = this.host.contains(t) && t.selectionStart != null;
-    return { b: structuredClone(this.it.body), c: this.cur, p: on ? t.selectionStart : null };
+      b = this.bs.find((b) => b.id === this.cur);
+    const p =
+      this.host.contains(t) && t.matches('.prose,textarea,input.cap') && b
+        ? selectionIn(t).start + fieldOffset(t, b)
+        : null;
+    return { b: structuredClone(this.it.body), c: this.cur, p };
   }
   /* E-6: 블록을 넘나드는 되돌리기. 이어서 친 글자는 한 묶음으로 센다 */
   commit(lbl) {
@@ -2127,29 +2136,29 @@ class Editor {
     this.draw();
     this.last = s;
     wrote(this.it);
-    const t = (s.c && this.ta(s.c)) || this.host.querySelector('textarea, input.cap');
-    if (t) {
-      t.focus();
-      const p = Math.min(s.p ?? t.value.length, t.value.length);
-      t.setSelectionRange?.(p, p);
-    }
+    if (s.c && this.ta(s.c)) this.focus(s.c, s.p ?? 0);
+    else this.focus(this.bs[0]?.id, 0);
     this.tools();
     lite();
   }
-  html(b, i) {
-    const n = TN[b.t];
+  html(b, number) {
+    if (Rich.kind(b) === 'toggle' && !b.v.includes('\n')) b.v += '\n';
+    const n = Rich.names[Rich.kind(b)] || TN[b.t];
     const inner =
       b.t === 'img'
         ? `<figure>${b.blob ? `<button type="button" class="zoom" data-e="zoom" aria-label="이미지 크게 보기"><img data-blob="${esc(b.blob)}" alt="${esc(b.cap)}"></button>` : '<span class="lost">이미지가 없습니다</span>'}<input class="cap" maxlength="300" value="${esc(b.cap)}" placeholder="이미지 설명" aria-label="이미지 설명"></figure>`
         : b.t === 'code'
           ? `<div class="cdh"><select aria-label="코드 언어">${LANGS.map((l) => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm" data-e="copy">${ic('copy')}복사</button></div><textarea rows="1" class="fit" spellcheck="false" wrap="off" aria-label="코드" placeholder="코드를 적거나 붙여넣으세요">${esc('\n' + b.v)}</textarea>`
-          : `<textarea rows="1" class="fit" aria-label="${n}" placeholder="${b.t === 'h' ? '소제목' : i === 0 && this.bs.length === 1 ? '내용을 적으세요. 이미지는 끌어다 놓거나 붙여넣을 수 있습니다.' : ''}">${esc('\n' + b.v)}</textarea>`;
-    return `<div class="bk b-${b.t}" data-b="${b.id}"><button type="button" class="grip" draggable="true" data-e="grip" aria-label="${n} 블록. 위아래 방향키로 순서를 바꾸고 Enter로 메뉴를 엽니다" title="끌어서 옮기기, 눌러서 메뉴">${ic('grip')}</button>${inner}</div>`;
+          : textHTML(b, number);
+    return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"><button type="button" class="grip" draggable="true" data-e="grip" aria-label="${n} 블록. 위아래 방향키로 순서를 바꾸고 Enter로 메뉴를 엽니다" title="끌어서 옮기기, 눌러서 메뉴">${ic('grip')}</button>${inner}</div>`;
   }
   draw() {
+    this.rich.reset();
+    this.lastTa = null;
     this.range.clear();
+    let ordinal = 0;
     if (!this.bs.length) this.it.body = [nb('t')];
-    this.host.innerHTML = `<div class="bks">${this.bs.map((b, i) => this.html(b, i)).join('')}</div>${/img|code/.test(this.bs.at(-1).t) ? '<button type="button" class="tail" data-e="tail">이어서 쓰기</button>' : ''}<div class="edbar" role="toolbar" aria-label="편집 도구">${[
+    this.host.innerHTML = `<div class="bks">${this.bs.map((b) => this.html(b, (ordinal = b.style === 'number' ? ordinal + 1 : 0))).join('')}</div>${!Rich.editable(this.bs.at(-1)) ? '<button type="button" class="tail" data-e="tail">이어서 쓰기</button>' : ''}<div class="edbar" role="toolbar" aria-label="편집 도구">${[
       ['t', 'text'],
       ['h', 'head'],
       ['img', 'img'],
@@ -2161,7 +2170,7 @@ class Editor {
       )
       .join(
         '',
-      )}<i></i><button type="button" data-e="undo" aria-label="되돌리기" title="되돌리기">${ic('undo')}</button><button type="button" data-e="redo" aria-label="다시 실행" title="다시 실행">${ic('redo')}</button><input type="file" accept="image/*" multiple hidden></div>`;
+      )}<button type="button" data-writing="more" title="블록 메뉴 (/)" aria-label="블록 메뉴"><b>/</b><span>더보기</span></button><i></i><button type="button" data-e="undo" aria-label="되돌리기" title="되돌리기">${ic('undo')}</button><button type="button" data-e="redo" aria-label="다시 실행" title="다시 실행">${ic('redo')}</button><input type="file" accept="image/*" multiple hidden></div>`;
     this.range.mount();
     hydrateBlobs(this.host);
     fitAll(this.host);
@@ -2177,11 +2186,19 @@ class Editor {
   }
   focus(id, pos) {
     this.cur = id;
-    const t = this.ta(id);
+    let t = this.ta(id);
     if (!t) return this.host.querySelector(`[data-b="${id}"] .grip`)?.focus();
+    const b = this.bs.find((b) => b.id === id);
+    let p = pos === 'end' ? (b.v?.length ?? t.value?.length ?? 0) : (pos ?? 0);
+    if (t.matches('.fold-title') && b.v.includes('\n') && p > b.v.indexOf('\n')) {
+      if (b.collapsed) p = b.v.indexOf('\n');
+      else {
+        t = t.closest('.bk').querySelector('.fold-note');
+        p -= fieldOffset(t, b);
+      }
+    }
     t.focus();
-    const p = pos === 'end' ? t.value.length : (pos ?? 0);
-    t.setSelectionRange?.(p, p);
+    placeText(t, p);
   }
   /* E-1: 커서 자리에서 글을 나누거나, 고른 블록 다음에 넣는다 */
   insert(news) {
@@ -2191,20 +2208,15 @@ class Editor {
     const b = this.bs[i],
       t = b && this.ta(b.id),
       at = [];
-    if (b && b.t === 't' && !b.v.trim()) this.bs.splice(i, 1, ...news);
+    if (b && Rich.kind(b) === 'text' && !b.v.trim()) this.bs.splice(i, 1, ...news);
     else {
-      if (
-        b &&
-        /^[th]$/.test(b.t) &&
-        t &&
-        this.lastTa === t &&
-        t.selectionStart < b.v.length &&
-        t.selectionStart > 0
-      ) {
-        const p = t.selectionStart,
-          rest = b.v.slice(p).replace(/^\n/, '');
-        b.v = b.v.slice(0, p).replace(/\n$/, '');
-        if (rest.trim()) at.push(nb('t', { v: rest }));
+      if (Rich.editable(b) && t && this.lastTa === t && !t.matches('.fold-title')) {
+        const { start, end } = selectionIn(t);
+        if (start > 0 && start < b.v.length) {
+          const rest = Rich.part(b, end);
+          Rich.replace(b, start, b.v.length, { v: '' });
+          if (rest.v) at.push(nb('t', rest));
+        }
       }
       this.bs.splice(i + 1, 0, ...news, ...at);
     }
@@ -2259,13 +2271,13 @@ class Editor {
       { t: '블록 선택', ic: 'check', fn: () => this.range.pick(i) },
       { t: '위로 옮기기', ic: 'up', off: !i, fn: () => this.move(id, -1) },
       { t: '아래로 옮기기', ic: 'dn', off: i === this.bs.length - 1, fn: () => this.move(id, 1) },
-      ...(/^[th]$/.test(b.t)
+      ...(Rich.editable(b)
         ? [
             {
               t: b.t === 'h' ? '글로 바꾸기' : '소제목으로 바꾸기',
               ic: b.t === 'h' ? 'text' : 'head',
               fn: () => {
-                b.t = b.t === 'h' ? 't' : 'h';
+                Rich.asBlock(b, b.t === 'h' ? 'text' : 'h3');
                 this.draw();
                 this.focus(id, 'end');
                 this.commit();
@@ -2294,7 +2306,7 @@ class Editor {
     H.addEventListener('focusin', (e) => {
       const b = bid(e);
       if (b) this.cur = b;
-      if (e.target.matches('.bk textarea')) this.lastTa = e.target;
+      if (e.target.matches('.bk textarea,.prose')) this.lastTa = e.target;
       if (!S.openDesc.has(this.id) && !e.target.closest('.edbar') && H.parentNode.classList.contains('may')) {
         S.openDesc.add(this.id);
         H.parentNode.classList.remove('may', 'cut');
@@ -2308,6 +2320,8 @@ class Editor {
     H.addEventListener('input', (e) => {
       const b = blk(bid(e));
       if (!b) return;
+      if (e.target.matches('.prose')) return this.rich.input(e.target, e);
+      if (e.target.matches('.note-check')) return;
       if (e.target.matches('select')) {
         b.lang = e.target.value;
         return this.commit();
@@ -2352,9 +2366,11 @@ class Editor {
         id = bid(e),
         b = blk(id),
         i = this.bs.indexOf(b);
-      if (mod && !e.altKey && (k === 'z' || k === 'y')) {
+      if (mod && !e.altKey && (k === 'z' || k === 'y' || e.code === 'KeyZ' || e.code === 'KeyY')) {
         e.preventDefault();
-        return e.shiftKey || k === 'y' ? this.hop(this.h.r, this.h.u) : this.hop(this.h.u, this.h.r);
+        return e.shiftKey || k === 'y' || e.code === 'KeyY'
+          ? this.hop(this.h.r, this.h.u)
+          : this.hop(this.h.u, this.h.r);
       }
       if (!b) return;
       if (t.classList.contains('grip')) {
@@ -2375,8 +2391,7 @@ class Editor {
       const p = t.selectionStart,
         none = p === t.selectionEnd,
         prev = this.bs[i - 1],
-        next = this.bs[i + 1],
-        tx = /^[th]$/;
+        next = this.bs[i + 1];
       if (e.key === 'ArrowUp' && none && p === 0 && prev) {
         e.preventDefault();
         return this.focus(prev.id, 'end');
@@ -2384,31 +2399,6 @@ class Editor {
       if (e.key === 'ArrowDown' && none && p === t.value.length && next) {
         e.preventDefault();
         return this.focus(next.id, 0);
-      }
-      if (!tx.test(b.t)) return;
-      if (e.key === 'Enter' && !e.shiftKey && !mod) {
-        e.preventDefault();
-        const n = nb('t', { v: b.v.slice(t.selectionEnd) });
-        b.v = b.v.slice(0, p);
-        this.bs.splice(i + 1, 0, n);
-        this.draw();
-        this.focus(n.id, 0);
-        return this.commit();
-      }
-      if (e.key === 'Backspace' && none && p === 0 && prev) {
-        e.preventDefault();
-        if (tx.test(prev.t)) {
-          const at = prev.v.length;
-          prev.v += b.v;
-          this.bs.splice(i, 1);
-          this.draw();
-          this.focus(prev.id, at);
-        } else if (!b.v) {
-          this.bs.splice(i, 1);
-          this.draw();
-          this.focus(prev.id, 'end');
-        } else return this.focus(prev.id, 'end');
-        this.commit();
       }
     });
     H.addEventListener('paste', (e) => {
@@ -2419,7 +2409,7 @@ class Editor {
       }
       const b = blk(bid(e)),
         s = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
-      if (!b || !/^[th]$/.test(b.t) || !/```[^\n]*\n[\s\S]*?```/.test(s)) return;
+      if (!Rich.editable(b) || !/```[^\n]*\n[\s\S]*?```/.test(s)) return this.rich.paste(e);
       e.preventDefault();
       const out = [];
       let at = 0;
@@ -2479,7 +2469,10 @@ class Editor {
           this.cur = this.bs[Math.max(0, up ? i - 1 : i)].id;
           this.lastTa = null;
         }
-        return this.images([...e.dataTransfer.files]);
+        const files = [...e.dataTransfer.files];
+        const other = files.filter((f) => !f.type.startsWith('image/'));
+        if (other.length) addFiles(this.it, other);
+        return this.images(files.filter((f) => f.type.startsWith('image/')));
       }
       if (!drag || !x) return;
       e.preventDefault();
@@ -2498,9 +2491,16 @@ function mountEditors() {
   $$('.ed').forEach((h) => {
     const id = h.dataset.ed,
       e = editors.get(id);
-    if (!e || e.host !== h) editors.set(id, new Editor(h, id));
+    if (!e || e.host !== h) {
+      e?.rich.reset();
+      editors.set(id, new Editor(h, id));
+    }
   });
-  for (const [id, e] of editors) if (!e.host.isConnected) editors.delete(id);
+  for (const [id, e] of editors)
+    if (!e.host.isConnected) {
+      e.rich.reset();
+      editors.delete(id);
+    }
   hydrateBlobs($('#panel'));
 }
 function refreshEditor(id) {
@@ -2508,7 +2508,12 @@ function refreshEditor(id) {
   if (e && e.host.isConnected) {
     const f = e.host.contains(document.activeElement);
     const c = e.cur,
-      p = document.activeElement?.selectionStart;
+      p =
+        selectionIn(document.activeElement).start +
+        fieldOffset(
+          document.activeElement,
+          e.bs.find((b) => b.id === c),
+        );
     e.draw();
     e.last = e.shot();
     if (f && e.bs.some((b) => b.id === c)) e.focus(c, p);
@@ -2798,7 +2803,7 @@ function projectDlg(p) {
     save();
   });
 }
-function toMd(it, sub, lv = 1) {
+function toMd(it, sub, lv = 1, plainText = false) {
   const o = ['#'.repeat(Math.min(6, lv)) + ' ' + (it.title || '제목 없음')];
   if (it.type === 'task')
     o.push(
@@ -2813,12 +2818,13 @@ function toMd(it, sub, lv = 1) {
         .join('\n'),
     );
   else o.push(`- 작성: ${fStamp(it.created)}\n- 수정: ${fStamp(editedOf(it))}`);
+  let ordinal = 0;
   for (const b of it.body) {
-    if (b.t === 'h') o.push('#'.repeat(Math.min(6, lv + 1)) + ' ' + b.v);
-    else if (b.t === 'img') o.push(`[이미지${b.cap ? ': ' + b.cap : ''}]`);
+    ordinal = b.style === 'number' ? ordinal + 1 : 0;
+    if (b.t === 'img') o.push(`[이미지${b.cap ? ': ' + b.cap : ''}]`);
     else if (b.t === 'code')
       o.push('```' + (b.lang === LANGS[0] ? '' : b.lang.toLowerCase()) + '\n' + b.v + '\n```');
-    else if (b.v.trim()) o.push(b.v);
+    else if (b.v.trim() || b.style) o.push(Rich.markdown(b, Math.min(6, lv + 1), ordinal, plainText));
   }
   if (it.subs?.length)
     o.push(
@@ -2827,11 +2833,11 @@ function toMd(it, sub, lv = 1) {
     );
   if (it.files?.length)
     o.push('#'.repeat(Math.min(6, lv + 1)) + ' 첨부', it.files.map((f) => `- ${f.name}`).join('\n'));
-  if (sub) kids(it.id).forEach((d) => o.push(toMd(d, true, lv + 1)));
+  if (sub) kids(it.id).forEach((d) => o.push(toMd(d, true, lv + 1, plainText)));
   return o.join('\n\n');
 }
 const toTxt = (it, sub) =>
-  toMd(it, sub)
+  toMd(it, sub, 1, true)
     .replace(/^```.*$/gm, '')
     .replace(/^#+ /gm, '')
     .replace(/^- \[x\] /gm, '[완료] ')
@@ -2852,9 +2858,11 @@ const toJson = (it, sub) => {
           하위업무: d.subs.map((s) => ({ 이름: s.name, 완료: s.done })),
           첨부: d.files.map((x) => x.name),
         }
-      : { 작성일시: fStamp(d.created), 수정일시: fStamp(editedOf(d)) }),
+      : { 작성일시: fStamp(d.created), 수정일시: fStamp(editedOf(d)), 첨부: (d.files || []).map((x) => x.name) }),
     본문: d.body.map((b) => ({
-      종류: TN[b.t],
+      종류: Rich.names[Rich.kind(b)] || TN[b.t],
+      ...(b.marks ? { 서식: b.marks } : {}),
+      ...(b.style === 'check' ? { 완료: b.checked } : {}),
       ...(b.t === 'img' ? { 설명: b.cap } : { 내용: b.v }),
       ...(b.t === 'code' ? { 언어: b.lang } : {}),
     })),
@@ -3046,9 +3054,15 @@ function step(n) {
     }
   }, 250);
 }
+function revealTask(task) {
+  const key = 'n-' + (pidOf(task) || 'none');
+  S.exp.add(key);
+  if (task.status === 'done') S.exp.add(key + '-done');
+  if (kids(task.id).length) S.exp.add('n-' + task.id);
+}
 function reveal(d) {
-  S.exp.add('n-' + (pidOf(taskOfDoc(d) || {}) || 'none'));
-  S.exp.add('n-' + d.taskId);
+  const task = taskOfDoc(d);
+  if (task) revealTask(task);
   pathOf(d).forEach((p) => {
     S.exp.add('n-' + p);
     S.exp.add('t-' + p);
@@ -3297,6 +3311,7 @@ async function importZip(file) {
   await importWorkspace(b);
 }
 async function addFiles(t, files) {
+  t.files ??= [];
   for (const f of files)
     try {
       const blob = await putBlob(f);
@@ -3351,7 +3366,18 @@ const A = {
       ...(S.route.full || innerWidth <= 760 || el.dataset.close ? { item: null } : {}),
     });
   },
-  open: (el) => go({ item: el.dataset.id, full: S.route.full && !!el.closest('#panel') }),
+  open: (el) => {
+    const item = el.dataset.id;
+    const task = el.closest('[data-open-task]') && get(item);
+    if (task?.kind === 'work') {
+      revealTask(task);
+      LS.set('exp', [...S.exp]);
+      go({ item, full: false });
+      if (innerWidth > 1000) $('#side .task.cur')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    go({ item, full: S.route.full && !!el.closest('#panel') });
+  },
   closeItem: () => go({ item: null }),
   full: () => go({ full: !S.route.full }, true),
   exp: (el) => {
@@ -3616,7 +3642,9 @@ const A = {
     S.sec.add(it.id + k);
     if (k === 'desc') S.openDesc.add(it.id);
     render();
-    k === 'desc' ? $('#panel .ed textarea').focus() : $(`#panel [data-k="q-sub-${it.id}"]`).focus();
+    k === 'desc'
+      ? $('#panel .ed .prose,#panel .ed textarea,#panel .ed .cap').focus()
+      : $(`#panel [data-k="q-sub-${it.id}"]`).focus();
   },
   descTog: (el) => {
     const id = el.dataset.id;
@@ -3790,7 +3818,22 @@ function quickAdd(form) {
 /* ───────── 15. 입력 처리 ───────── */
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-a]');
-  if (el && !el.disabled) A[el.dataset.a]?.(el, e);
+  if (el) {
+    if (!el.disabled) A[el.dataset.a]?.(el, e);
+    return;
+  }
+  const row = e.target.closest('#main [data-open-task]');
+  if (
+    !row ||
+    e.defaultPrevented ||
+    e.button !== 0 ||
+    drag ||
+    e.target.closest('button,label,input,select,textarea,a,[contenteditable]')
+  )
+    return;
+  const sel = getSelection();
+  if (!sel.isCollapsed && row.contains(sel.anchorNode)) return;
+  A.open(row);
 });
 document.addEventListener('change', (e) => {
   const c = e.target.dataset.c;
@@ -3852,7 +3895,7 @@ document.addEventListener(
   true,
 );
 document.addEventListener('contextmenu', (e) => {
-  if (e.target.closest('input,textarea,.pop,dialog')) return;
+  if (e.target.closest('input,textarea,.prose,.pop,dialog')) return;
   const el = e.target.closest('[data-ctx],.tr[data-id]');
   if (!el) return;
   const it = get(el.dataset.id);
@@ -3955,7 +3998,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && t.dataset?.i === 'title') {
     e.preventDefault();
     const it = get(t.dataset.id),
-      ed = $('#panel .ed textarea');
+      ed = $('#panel .ed .prose,#panel .ed textarea,#panel .ed .cap');
     ed ? ed.focus() : it?.title.trim() ? A.addSec({ dataset: { id: it.id, v: 'desc' } }) : 0;
   }
   if (e.key === 'Enter' && t.dataset?.i === 'sub') {
@@ -4012,7 +4055,7 @@ document.addEventListener('drop', (e) => {
   if (e.dataTransfer.files.length) {
     e.preventDefault();
     const it = get(S.route.item);
-    if (e.target.closest('#panel') && it?.type === 'task') addFiles(it, [...e.dataTransfer.files]);
+    if (e.target.closest('#panel') && it) addFiles(it, [...e.dataTransfer.files]);
     return;
   }
   if (!drag) return;

@@ -1,0 +1,249 @@
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  min-height: 1lh;
+  user-select: text;
+  caret-color: var(--accent-ink);
+  cursor: text;
+  scroll-margin-block: 65px;
+}
+.prose:empty::before {
+  content: attr(data-placeholder);
+  color: var(--mut);
+  pointer-events: none;
+  font-weight: 420;
+  opacity: 0.76;
+}
+.prose:not(:empty)::after {
+  content: '\200b';
+}
+.prose::selection,
+.prose *::selection {
+  background: #3986ff52;
+}
+.b-h .prose {
+  color: var(--head);
+  line-height: 1.45;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.kind-h1 .prose {
+  font-size: 1.65em;
+}
+.kind-h2 .prose {
+  font-size: 1.38em;
+}
+.kind-h3 .prose {
+  font-size: 1.16em;
+}
+.rt-bold {
+  font-weight: 780;
+}
+.rt-italic {
+  font-style: italic;
+}
+.rt-underline {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rt-strike {
+  text-decoration: line-through;
+}
+.rt-strike.rt-underline {
+  text-decoration: underline line-through;
+}
+.rt-code {
+  color: var(--hotk);
+  background: var(--soft);
+  border-radius: 4px;
+  padding: 0.1em 0.24em;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.92em;
+}
+.rt-highlight,
+.swatch {
+  color: #412f05;
+  background: #ffeb90;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+[data-theme='dark'] :is(.rt-highlight, .swatch) {
+  color: #fff1b0;
+  background: #6b5119;
+}
+.kind-callout {
+  background: var(--open);
+  border-radius: 10px;
+  padding: 13px 15px 13px 46px;
+  margin-block: 7px;
+}
+.kind-quote {
+  padding: 4px 14px;
+  border-left: 3px solid var(--accent-ink);
+  margin-block: 7px;
+  color: var(--head);
+}
+.kind-bullet,
+.kind-number,
+.kind-check,
+.kind-toggle {
+  padding-left: 30px;
+}
+.note-rule {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+}
+.note-symbol,
+.fold-switch,
+.note-check {
+  position: absolute;
+  left: 0;
+  top: 4px;
+}
+.note-symbol,
+.fold-switch {
+  width: 25px;
+  height: 1.7em;
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+  user-select: none;
+}
+.kind-callout .note-symbol {
+  left: 11px;
+  top: 13px;
+}
+.kind-bullet .note-symbol {
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+.kind-number .note-symbol {
+  font-size: 0.9em;
+  top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.kind-check .note-check {
+  margin: 5px 3px;
+  cursor: pointer;
+  width: 17px;
+  height: 17px;
+}
+.kind-check.checked .prose {
+  color: var(--mut);
+  text-decoration: line-through;
+}
+.fold-switch {
+  border-radius: 5px;
+}
+.fold-switch:hover {
+  background: var(--soft);
+}
+.fold-switch[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.fold-title {
+  font-weight: 610;
+  color: var(--head);
+}
+.fold-content {
+  margin-top: 5px;
+  border-left: 2px solid var(--line);
+  padding-left: 14px;
+}
+.edbar [data-writing='more'] b {
+  font-size: 17px;
+  width: 16px;
+  text-align: center;
+}
+.writing-pop {
+  position: fixed;
+  z-index: 410;
+  color: var(--ink);
+  background: var(--surface, #fff);
+  box-shadow: var(--sh);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 5px;
+  font-size: 14px;
+  overflow: auto;
+  max-width: calc(100vw - 16px);
+  overscroll-behavior: contain;
+}
+.formats {
+  display: flex;
+  gap: 2px;
+}
+.writing-pop button {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.formats button {
+  width: 33px;
+  height: 33px;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 550;
+}
+.formats [data-format='code'] {
+  font-size: 13px;
+}
+.formats button:hover,
+.formats button[aria-pressed='true'],
+.commands [aria-selected='true'] {
+  background: var(--open);
+  color: var(--accent-ink);
+}
+.formats [data-format='clear'] {
+  margin-left: 4px;
+}
+.formats .swatch {
+  padding-inline: 5px;
+  font-weight: 650;
+}
+.commands {
+  width: 272px;
+  height: auto;
+}
+.command-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 620;
+  padding: 7px 9px 9px;
+}
+.command-title small {
+  font-size: 11px;
+  font-weight: 460;
+}
+.commands button {
+  padding: 5px 10px 5px 6px;
+  gap: 11px;
+  width: 100%;
+  height: 40px;
+  font-weight: 530;
+}
+.command-icon {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--head);
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+}
+.commands kbd {
+  margin-left: auto;
+  color: var(--mut);
+  font:
+    12px ui-monospace,
+    Consolas,
+    monospace;
+}

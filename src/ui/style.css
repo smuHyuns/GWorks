@@ -1732,7 +1732,12 @@ textarea::placeholder {
   padding: 9px 12px 10px;
   border: 1px solid var(--line);
   box-shadow: 0 1px 3px rgba(27, 29, 34, 0.06);
-  cursor: grab;
+}
+[data-open-task] {
+  cursor: pointer;
+}
+.card.drag {
+  cursor: grabbing;
 }
 .card:hover {
   box-shadow: 0 2px 10px rgba(27, 29, 34, 0.14);
