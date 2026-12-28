@@ -1675,7 +1675,17 @@ const TN = { t: '글', h: '소제목', img: '이미지', code: '코드' };
    같은 창으로 붙일 때만 저장된 블록 종류와 이미지 참조를 복원한다. */
 let blockClip = null;
 const cloneBlocks = (blocks) => structuredClone(blocks).map((b) => ({ ...b, id: 'b' + uid() }));
-const blockText = (blocks) => blocks.map((b) => (b.t === 'img' ? b.cap || '[이미지]' : b.v)).join('\n');
+const blockText = (blocks) => {
+  const nested = blocks.some((b) => Rich.depth(b)),
+    number = Rich.numbering();
+  return blocks
+    .map((b) => {
+      const n = number(b);
+      if (nested && Rich.isList(b)) return Rich.markdown(b, 3, n, true);
+      return b.t === 'img' ? b.cap || '[이미지]' : b.v;
+    })
+    .join('\n');
+};
 class BlockSelection {
   constructor(editor) {
     this.ed = editor;
@@ -2119,6 +2129,7 @@ class Editor {
     this.cur = null;
     if (!undoStacks.has(id)) undoStacks.set(id, { u: [], r: [], lbl: '', at: 0 });
     this.h = undoStacks.get(id);
+    this.bindLineTools();
     this.range = new BlockSelection(this);
     this.range.bind();
     this.rich = new Writing(this);
@@ -2182,15 +2193,16 @@ class Editor {
         : b.t === 'code'
           ? `<div class="cdh"><select aria-label="코드 언어">${LANGS.map((l) => `<option ${l === b.lang ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="btn sm" data-e="copy">${ic('copy')}복사</button></div><textarea rows="1" class="fit" spellcheck="false" wrap="off" aria-label="코드" placeholder="코드를 적거나 붙여넣으세요">${esc('\n' + b.v)}</textarea>`
           : textHTML(b, number);
-    return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"><button type="button" class="grip" draggable="true" data-e="grip" aria-pressed="false" aria-label="${n} 블록 선택. Delete로 삭제, 위아래 방향키로 이동, Enter로 메뉴 열기" title="클릭하여 선택 · Delete로 삭제 · 드래그로 이동 · 우클릭으로 메뉴 열기">${ic('grip')}</button>${inner}</div>`;
+    return `<div class="bk b-${b.t} kind-${Rich.kind(b)} ${b.checked ? 'checked' : ''}" data-b="${b.id}"${Rich.depth(b) ? ' style="--list-depth:' + Rich.depth(b) + '"' : ''}><button type="button" class="grip" draggable="true" data-e="grip" aria-pressed="false" aria-label="${n} 블록 선택. Delete로 삭제, 위아래 방향키로 이동, Enter로 메뉴 열기" title="클릭하여 선택 · Delete로 삭제 · 드래그로 이동 · 우클릭으로 메뉴 열기">${ic('grip')}</button>${inner}</div>`;
   }
   draw() {
+    this.hideTools();
     this.rich.reset();
     this.lastTa = null;
     this.range.clear();
-    let ordinal = 0;
+    const number = Rich.numbering();
     if (!this.bs.length) this.it.body = [nb('t')];
-    this.host.innerHTML = `<div class="bks">${this.bs.map((b) => this.html(b, (ordinal = b.style === 'number' ? ordinal + 1 : 0))).join('')}</div>${!Rich.editable(this.bs.at(-1)) ? '<button type="button" class="tail" data-e="tail">이어서 쓰기</button>' : ''}<div class="edbar" role="toolbar" aria-label="편집 도구">${[
+    this.host.innerHTML = `<div class="bks">${this.bs.map((b) => this.html(b, number(b))).join('')}</div>${!Rich.editable(this.bs.at(-1)) ? '<button type="button" class="tail" data-e="tail">이어서 쓰기</button>' : ''}<div class="edbar" role="toolbar" aria-label="편집 도구">${[
       ['t', 'text'],
       ['h', 'head'],
       ['img', 'img'],
@@ -2208,6 +2220,38 @@ class Editor {
     fitAll(this.host);
     this.tools();
     setTimeout(clampCheck);
+  }
+  hideTools() {
+    if (this.host.classList.contains('show-tools')) this.host.classList.remove('show-tools');
+  }
+  bindLineTools() {
+    const host = this.host;
+    const hide = () => this.hideTools();
+    // Keyboard focus (including Enter creating the next row) is not a request for the toolbar.
+    host.addEventListener('click', (e) => {
+      if (e.target.closest('.edbar')) return;
+      const field = e.target.closest('.bk .prose, .bk textarea, .bk .cap');
+      if (!field || this.range.active || this.rich.composing || document.activeElement !== field) return hide();
+      const { start, end } = selectionIn(field);
+      host.classList.toggle('show-tools', start === end);
+    });
+    for (const name of ['beforeinput', 'input', 'compositionstart', 'paste', 'cut', 'drop'])
+      host.addEventListener(name, hide, true);
+    host.addEventListener('focusout', (e) => {
+      if (!e.relatedTarget?.closest?.('.edbar')) hide();
+    });
+    host.addEventListener(
+      'keydown',
+      (e) => {
+        if (!host.classList.contains('show-tools') || ['Shift', 'Control', 'Meta', 'Alt'].includes(e.key)) return;
+        if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          hide();
+        } else if (!e.target.closest('.edbar')) hide();
+      },
+      true,
+    );
   }
   tools() {
     const q = (e) => this.host.querySelector(`[data-e="${e}"]`);
@@ -2861,13 +2905,19 @@ function toMd(it, sub, lv = 1, plainText = false) {
         .join('\n'),
     );
   else o.push(`- 작성: ${fStamp(it.created)}\n- 수정: ${fStamp(editedOf(it))}`);
-  let ordinal = 0;
+  const number = Rich.numbering();
+  let inList = false;
   for (const b of it.body) {
-    ordinal = b.style === 'number' ? ordinal + 1 : 0;
+    const ordinal = number(b);
     if (b.t === 'img') o.push(`[이미지${b.cap ? ': ' + b.cap : ''}]`);
     else if (b.t === 'code')
       o.push('```' + (b.lang === LANGS[0] ? '' : b.lang.toLowerCase()) + '\n' + b.v + '\n```');
-    else if (b.v.trim() || b.style) o.push(Rich.markdown(b, Math.min(6, lv + 1), ordinal, plainText));
+    else if (b.v.trim() || b.style) {
+      const line = Rich.markdown(b, Math.min(6, lv + 1), ordinal, plainText);
+      if (inList && Rich.isList(b)) o[o.length - 1] += '\n' + line;
+      else o.push(line);
+    }
+    inList = Rich.isList(b);
   }
   if (it.subs?.length)
     o.push(
@@ -2883,8 +2933,8 @@ const toTxt = (it, sub) =>
   toMd(it, sub, 1, true)
     .replace(/^```.*$/gm, '')
     .replace(/^#+ /gm, '')
-    .replace(/^- \[x\] /gm, '[완료] ')
-    .replace(/^- \[ \] /gm, '[남음] ')
+    .replace(/^( *)- \[x\] /gm, '$1[완료] ')
+    .replace(/^( *)- \[ \] /gm, '$1[남음] ')
     .replace(/\n{3,}/g, '\n\n');
 const toJson = (it, sub) => {
   const f = (d) => ({
@@ -2904,6 +2954,7 @@ const toJson = (it, sub) => {
       : { 작성일시: fStamp(d.created), 수정일시: fStamp(editedOf(d)), 첨부: (d.files || []).map((x) => x.name) }),
     본문: d.body.map((b) => ({
       종류: Rich.names[Rich.kind(b)] || TN[b.t],
+      ...(Rich.depth(b) ? { 들여쓰기: Rich.depth(b) } : {}),
       ...(b.marks ? { 서식: b.marks } : {}),
       ...(b.style === 'check' ? { 완료: b.checked } : {}),
       ...(b.t === 'img' ? { 설명: b.cap } : { 내용: b.v }),

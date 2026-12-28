@@ -261,6 +261,105 @@ module.exports = async function checkWriting() {
   type('/사진');
   check($('[data-command=img]'), 'Image search');
   key('Escape');
+  const tools = () => !!$('.edbar:not(.rangebar)')?.getClientRects().length;
+  const adds = () => getComputedStyle($('.adds')).visibility === 'visible';
+  check(!tools(), 'Keep writing area clear during task input');
+  document.activeElement.click();
+  check(tools(), 'Clicking the active task line reveals tools');
+  key('Escape');
+  check(!tools() && S.route.item === work.id, 'Escape dismisses only the toolbar');
+  document.activeElement.click();
+  document.activeElement.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  check(!tools(), 'Hide on first IME composition');
+  document.activeElement.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  $('#title').focus();
+  check(!tools(), 'Focus outside the editor keeps tools hidden');
+
+  const note = put(mkDoc('test1', null, { title: '산책 계획', body: [nb('t')] }));
+  go({ view: 'dash', item: note.id, full: true }, true);
+  const outline = editors.get(note.id);
+  const levels = () => note.body.map(Rich.depth).join('');
+  outline.focus(note.body[0].id, 0);
+  check(!tools() && key('Tab'), 'Focus alone leaves tools closed and plain text Tab intact');
+  document.activeElement.click();
+  check(tools() && adds(), 'Click reveals document tools');
+  $('[data-writing=more]').click();
+  check(!tools() && $('.commands'), 'More switches to the command menu');
+  key('Escape');
+  document.activeElement.click();
+  type('- ');
+  type('오전');
+  check(!tools() && !adds(), 'Text entry hides document tools');
+  $('#title').focus();
+  check(!tools() && adds(), 'Supplemental actions remain accessible outside the editor');
+  outline.focus(note.body[0].id, 'end');
+  document.activeElement.click();
+  key('Enter');
+  check(!tools() && levels() === '00', 'Enter continues list without tools');
+  check(key('Tab', { isComposing: true }) && levels() === '00', 'Do not indent while composing');
+  check(!key('Tab') && levels() === '01', 'Tab indents a bullet');
+  type('산책');
+  const rows = $$('.kind-bullet .prose');
+  check(rows[1].getBoundingClientRect().left > rows[0].getBoundingClientRect().left, 'Render nested line');
+  select(1);
+  key('Tab');
+  check(levels() === '02' && selectionIn(document.activeElement).start === 1, 'Preserve caret on indent');
+  key('z', { ctrlKey: true });
+  check(levels() === '01', 'Undo indent in one step');
+  outline.focus(note.body[1].id, 'end');
+  key('Enter');
+  check(levels() === '011', 'Enter keeps indentation');
+  key('Tab');
+  key('Enter');
+  check(levels() === '011', 'Enter on an empty child outdents one step');
+  key('Backspace');
+  check(levels() === '010' && note.body[2].style === 'bullet', 'Backspace outdents before removing list style');
+  type('오후');
+  outline.range.pick(0, 1);
+  key('Tab');
+  check(
+    levels() === '120' && outline.range.picked.length === 2 && !tools(),
+    'Indent selection and keep selection',
+  );
+  key('Tab', { shiftKey: true });
+  key('Escape');
+  check(levels() === '010', 'Shift Tab outdents selected rows');
+  outline.focus(note.body[2].id, 'end');
+  key('Enter');
+  key('Enter');
+  type('-');
+  key('Tab');
+  check(levels() === '0101' && !note.body[3].v && note.body[3].style === 'bullet', 'Dash then Tab');
+  key('Tab', { shiftKey: true });
+  key('Enter');
+  type('1. ');
+  type('준비');
+  key('Enter');
+  key('b', { ctrlKey: true });
+  key('Tab');
+  type('물');
+  check($('.kind-number .rt-bold')?.textContent === '물', 'Keep formatting active across indentation');
+  key('Enter');
+  key('Tab', { shiftKey: true });
+  type('출발');
+  check(
+    $$('.kind-number .note-symbol')
+      .map((n) => n.textContent)
+      .join('') === '1.1.2.',
+    'Nested numbering',
+  );
+  key('Enter');
+  key('Enter');
+  type('[] ');
+  key('Tab');
+  type('간식');
+  check(
+    toMd(note, false).includes('- 오전\n    - 산책\n- 오후') && toMd(note, false).includes('    - [ ] 간식'),
+    'Nested markdown',
+  );
+  check(await flush(), 'Save nested list');
+  const saved = (await native.read()).items.find((it) => it.id === note.id);
+  check(saved.body.map(Rich.depth).join('') === levels() && saved.body.at(-1).indent === 1, 'Persist indentation');
   go({ item: null }, true);
   check(!$('.writing-pop'), 'Release detached popup');
 };

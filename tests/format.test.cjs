@@ -4,6 +4,43 @@ const assert = require('node:assert/strict');
 const Rich = require('../src/ui/format.js');
 const { writeBackup, unpackBackup } = require('../src/ui/archive.js');
 
+test('하위 항목은 따로 번호를 매기고 상위 번호를 이어 간다', () => {
+  const entry = (indent, style = 'number') => ({ t: 't', style, indent, v: '산책' });
+  const blocks = [
+    entry(0),
+    entry(1),
+    entry(2, 'check'),
+    entry(1),
+    entry(0),
+    entry(1),
+    { t: 't', v: '' },
+    entry(0),
+  ];
+  assert.deepEqual(blocks.map(Rich.numbering()), [1, 1, 0, 2, 2, 1, 0, 1]);
+  assert.equal(Rich.markdown(blocks[2]), '        - [ ] 산책');
+  assert.equal(Rich.markdown(blocks[3], 3, 2), '    2. 산책');
+  const bullet = { ...entry(1, 'bullet'), v: '산책\n경로' };
+  assert.equal(Rich.markdown(bullet), '    - 산책\n      경로');
+  assert.equal(Rich.asBlock(bullet, 'text').indent, undefined);
+});
+
+test('목록과 그 아래 항목을 함께 이동하고 허용 범위를 벗어나면 전체를 보존한다', () => {
+  const blocks = [0, 1, 2, 1, 0].map((indent) => ({ t: 't', style: 'bullet', indent, v: '일정' }));
+  const levels = () => blocks.map(Rich.depth);
+  assert.ok(Rich.shiftList(blocks, 1, 1, 1));
+  assert.deepEqual(levels(), [0, 2, 3, 1, 0]);
+  assert.ok(Rich.shiftList(blocks, 1, 3, -1));
+  assert.deepEqual(levels(), [0, 1, 2, 0, 0]);
+  assert.equal(Rich.shiftList(blocks, 0, 0, -1), false);
+  blocks[2].indent = 8;
+  assert.equal(Rich.shiftList(blocks, 0, 1, 1), false);
+  assert.deepEqual(levels(), [0, 1, 8, 0, 0]);
+  blocks[1].style = 'quote';
+  assert.equal(Rich.shiftList(blocks, 0, 3, 1), false);
+  assert.deepEqual(levels(), [0, 0, 8, 0, 0]);
+  assert.equal(Rich.depth({ ...blocks[0], indent: '1px' }), 0);
+});
+
 test('한글과 이모지에 겹친 서식을 분할하고 다시 병합한다', () => {
   const b = { t: 't', v: '오늘 💡 초안' };
   Rich.format(b, 'bold', 0, 5);

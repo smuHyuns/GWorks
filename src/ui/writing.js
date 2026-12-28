@@ -65,7 +65,7 @@ function textHTML(b, number) {
         (b.checked ? 'checked' : '') +
         '>',
       number: '<span class="note-symbol">' + number + '.</span>',
-      bullet: '<span class="note-symbol" aria-hidden="true">•</span>',
+      bullet: '<span class="note-symbol" aria-hidden="true">' + ['•', '◦', '▪'][Rich.depth(b) % 3] + '</span>',
     }[kind] || '';
   return (
     prefix + field(b, Rich.names[kind], kind === 'text' ? '내용을 입력하거나 / 로 블록 추가' : Rich.names[kind])
@@ -129,6 +129,7 @@ class Writing {
     this.watch = this.place = null;
   }
   float(cls, anchor, role, label) {
+    this.ed.hideTools();
     this.close();
     const panel = document.createElement('div');
     panel.className = 'writing-pop ' + cls;
@@ -407,6 +408,24 @@ class Writing {
     }
     ed.commit();
   }
+  indent(el, delta) {
+    const ed = this.ed,
+      r = ed.range;
+    const first = r.active ? r.lo : ed.bs.indexOf(this.block(el));
+    const { anchor, end: edge } = r;
+    const { start, end } = selectionIn(el);
+    const pending = this.pending;
+    if (!Rich.shiftList(ed.bs, first, r.active ? r.hi : first, delta)) return;
+    const id = ed.bs[first].id;
+    ed.draw();
+    if (anchor >= 0) r.pick(anchor, edge);
+    else {
+      ed.focus(id, start);
+      if (end !== start) placeText(ed.ta(id), start, end);
+      else if (pending?.el === el && pending.pos === start) this.pending = { ...pending, el: ed.ta(id) };
+    }
+    ed.commit();
+  }
   enter(el, b, soft) {
     const ed = this.ed,
       kind = Rich.kind(b),
@@ -426,10 +445,12 @@ class Writing {
     if (soft) return this.edit(el, Rich.text('\n', this.flags(el, b, start, end)));
     const i = ed.bs.indexOf(b),
       offset = fieldOffset(el, b);
-    const repeat = ['check', 'number', 'bullet'].includes(kind);
+    const repeat = Rich.isList(b);
+    if (Rich.depth(b) && !b.v) return this.indent(el, -1);
     if (!b.v && kind !== 'text') return this.command(el, 'text');
     const tail = Rich.part(b, offset + end);
     const next = Rich.asBlock(nb('t', tail), repeat ? kind : 'text');
+    if (Rich.depth(b)) next.indent = Rich.depth(b);
     Rich.replace(b, offset + start, b.v.length, { v: '' });
     ed.bs.splice(i + 1, 0, next);
     ed.draw();
@@ -445,6 +466,7 @@ class Writing {
       placeText(title, title.textContent.length);
       return;
     }
+    if (back && Rich.depth(b)) return this.indent(el, -1);
     if (back && Rich.kind(b) !== 'text') {
       this.command(el, 'text');
       ed.focus(b.id, 0);
@@ -483,6 +505,11 @@ class Writing {
       this.format(el, type);
       return;
     }
+    const tab = k === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (tab && ed.range.active && el === ed.range.proxy && ed.range.picked.every(Rich.isList)) {
+      handled();
+      return this.indent(el, e.shiftKey ? -1 : 1);
+    }
     if (!el.matches('.prose')) return;
     if (this.slash && this.slash.el !== el) this.close();
     if (this.slash) {
@@ -508,6 +535,19 @@ class Writing {
     const b = this.block(el),
       { start, end, length } = selectionIn(el);
     const i = ed.bs.indexOf(b);
+    if (tab && Rich.isList(b)) {
+      handled();
+      return this.indent(el, e.shiftKey ? -1 : 1);
+    }
+    if (tab && !e.shiftKey && Rich.kind(b) === 'text' && b.v === '-' && start === 1 && end === 1) {
+      handled();
+      Rich.replace(b, 0, 1, { v: '' });
+      Rich.asBlock(b, 'bullet');
+      b.indent = 1;
+      ed.draw();
+      ed.focus(b.id, 0);
+      return ed.commit();
+    }
     if (k === 'Enter') {
       handled();
       return this.enter(el, b, e.shiftKey);

@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.2.3** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.2.4** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.4/GWorks-0.2.4-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.4/GWorks-0.2.4-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.4/GWorks-0.2.4-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.3) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.4) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.4/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
@@ -72,7 +72,22 @@
 | `>`, `---` 입력 후 스페이스 | 인용, 구분선 |
 | `**중요**`, `==확인==`, `~~취소~~` | 굵게, 형광펜, 취소선 |
 
-목록은 `Enter`로 이어 쓰고, 빈 항목에서 `Enter`를 한 번 더 누르면 일반 문단으로 돌아옵니다. 같은 문단 안에서 줄을 바꾸려면 `Shift + Enter`를 누르세요. 코드 블록에서는 입력한 기호를 그대로 유지합니다.
+문서나 업무 설명에서 편집할 줄을 클릭하면 아래에 **글 · 소제목 · 이미지 · 코드 · 더보기**가 나타납니다. 글을 입력하거나 줄을 바꾸면 도구가 숨겨지고, 줄을 다시 클릭하면 열립니다. 코드 블록에서는 입력한 기호를 그대로 유지합니다.
+
+## 하위 목록 만들기
+
+`-` 뒤에 스페이스를 누르고 첫 항목을 쓰세요. `Enter`로 다음 항목을 만든 뒤 `Tab`을 누르면 하위 항목이 됩니다. `-`를 입력한 직후 스페이스 없이 `Tab`을 눌러도 됩니다.
+
+![업무 문서에서 줄을 클릭하고 Tab으로 하위 항목을 만든 뒤 Shift + Tab으로 상위 항목에 돌아가는 과정](docs/images/outline.gif)
+
+| 단축키 | 글머리 기호 · 번호 목록 · 체크리스트 |
+| --- | --- |
+| `Tab` / `Shift + Tab` | 한 단계 들여쓰기 / 내어쓰기. 최대 8단계까지 들여쓸 수 있습니다. |
+| `Enter` | 같은 단계에 다음 항목 추가. 빈 항목이면 한 단계 위로 이동하고, 최상위에서는 목록을 끝냅니다. |
+| 줄 맨 앞에서 `Backspace` | 글자를 지우지 않고 한 단계 위로 이동 |
+| `Shift + Enter` | 같은 항목 안에서 줄바꿈 |
+
+상위 항목을 들여쓰면 그 아래에 있는 하위 항목도 함께 이동합니다. 여러 목록 블록을 선택해 한꺼번에 단계를 바꿀 수도 있습니다.
 
 ## 블록 하나를 선택해 삭제하기
 

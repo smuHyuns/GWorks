@@ -90,6 +90,9 @@
 .kind-toggle {
   padding-left: 30px;
 }
+.bk:is(.kind-bullet, .kind-number, .kind-check) {
+  margin-inline-start: calc(var(--list-depth, 0) * min(26px, 6%));
+}
 .note-rule {
   border: none;
   border-top: 1px solid var(--line);

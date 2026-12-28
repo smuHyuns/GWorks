@@ -31,6 +31,37 @@ const Rich = (() => {
           ? b.style
           : 'text';
   const editable = (b) => b && (b.t === 't' || b.t === 'h') && kind(b) !== 'divider';
+  const listStyles = ['bullet', 'number', 'check'];
+  const isList = (b) => b?.t === 't' && listStyles.includes(b.style);
+  const maxDepth = 8;
+  const depth = (b) => (isList(b) && Number.isInteger(b.indent) ? Math.max(0, Math.min(maxDepth, b.indent)) : 0);
+
+  // Blocks stay in document order. An item's children are the deeper rows that follow it.
+  function shiftList(blocks, first, last, delta) {
+    if (!isList(blocks[first]) || !isList(blocks[last]) || first > last) return false;
+    const level = depth(blocks[last]);
+    while (depth(blocks[last + 1]) > level) last++;
+    for (let i = first; i <= last; i++) {
+      const next = depth(blocks[i]) + delta;
+      if (!isList(blocks[i]) || next < 0 || next > maxDepth) return false;
+    }
+    for (let i = first; i <= last; i++) {
+      const next = depth(blocks[i]) + delta;
+      if (next) blocks[i].indent = next;
+      else delete blocks[i].indent;
+    }
+    return true;
+  }
+
+  function numbering() {
+    const counts = [];
+    return (b) => {
+      const level = depth(b);
+      counts.length = level + 1;
+      counts[level] = kind(b) === 'number' ? (counts[level] || 0) + 1 : 0;
+      return counts[level];
+    };
+  }
 
   function normalize(list, len) {
     const out = [];
@@ -144,6 +175,7 @@ const Rich = (() => {
     return out + fn(b.v.slice(prev), []);
   }
   function asBlock(b, style) {
+    if (!listStyles.includes(style)) delete b.indent;
     if (kind(b) === 'toggle' && style !== 'toggle' && b.v.endsWith('\n'))
       replace(b, b.v.length - 1, b.v.length, { v: '' });
     if (style === 'toggle' && !b.v.includes('\n')) b.v += '\n';
@@ -226,18 +258,22 @@ const Rich = (() => {
       );
     }
     const str = render(b);
+    if (isList(b)) {
+      const prefix =
+        b.style === 'number'
+          ? ordinal + '. '
+          : b.style === 'check'
+            ? '- [' + (b.checked ? 'x' : ' ') + '] '
+            : '- ';
+      const pad = '    '.repeat(depth(b));
+      return pad + prefix + str.replace(/\n/g, '\n' + pad + ' '.repeat(prefix.length));
+    }
     if (b.t === 'h') return '#'.repeat([1, 2, 3].includes(b.level) ? b.level : fallbackLevel) + ' ' + str;
     switch (kind(b)) {
       case 'quote':
         return str.replace(/^/gm, '> ');
       case 'callout':
         return ('💡 ' + str).replace(/^/gm, '> ');
-      case 'bullet':
-        return '- ' + str;
-      case 'number':
-        return ordinal + '. ' + str;
-      case 'check':
-        return '- [' + (b.checked ? 'x' : ' ') + '] ' + str;
       case 'divider':
         return '---';
       default:
@@ -250,6 +286,10 @@ const Rich = (() => {
     names,
     kind,
     editable,
+    isList,
+    depth,
+    shiftList,
+    numbering,
     normalize,
     active,
     format,
