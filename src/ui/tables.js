@@ -1,8 +1,6 @@
 'use strict';
 
-function tableHTML(b) {
-  const total = b.widths.reduce((a, x) => a + x, 0);
-  const cols = b.widths.map((w) => `<col style="width:${(100 * w) / total}%">`).join('');
+function tableToolsHTML(id) {
   const button = (action, label, icon, title = label) =>
     `<button type="button" data-grid="${action}" title="${title}" aria-label="${title}">${ic(icon)}<span>${label}</span></button>`;
   const tools = [
@@ -12,8 +10,15 @@ function tableHTML(b) {
     '<i></i>',
     button('row', '행', 'plus', '아래에 행 추가'),
     button('col', '열', 'plus', '오른쪽에 열 추가'),
+    button('size', '100%', 'width', '표 너비 및 행 간격'),
     button('more', '표 옵션', 'dots'),
   ].join('');
+  return `<div class="grid-tools" data-keep="grid-tools-${id}" role="toolbar" aria-label="표 편집">${tools}</div>`;
+}
+
+function tableHTML(b) {
+  const total = b.widths.reduce((a, x) => a + x, 0);
+  const cols = b.widths.map((w) => `<col style="width:${(100 * w) / total}%">`).join('');
   const lines = b.rows.map((line, r) => {
     const tag = b.header && !r ? 'th' : 'td';
     const cells = line.map((cell, c) => {
@@ -27,15 +32,17 @@ function tableHTML(b) {
     });
     return `<tr>${cells.join('')}</tr>`;
   });
-  return `<div class="grid-wrap">
-    <div class="grid-dock"><div class="grid-tools" role="toolbar" aria-label="표 편집">${tools}</div></div>
-    <div class="grid-scroll"><table aria-label="본문 표" style="min-width:${b.widths.length * 88}px"><colgroup>${cols}</colgroup><tbody>${lines.join('')}</tbody></table></div>
+  const pct = b.widthPct ?? 100;
+  return `<div class="grid-wrap${b.compact ? ' compact' : ''}" style="width:${pct}%">
+    <div class="grid-scroll"><table aria-label="본문 표" style="--columns:${b.widths.length}"><colgroup>${cols}</colgroup><tbody>${lines.join('')}</tbody></table></div>
+    <span class="grid-edge" title="표 너비 조절 · 두 번 클릭하면 본문 너비로 복원" aria-hidden="true"></span>
   </div>`;
 }
 
 class TableEditor {
   constructor(ed) {
     this.ed = ed;
+    this.tools = $('.phd .grid-tools', ed.host.closest('#panel'));
     this.bind();
   }
   reset() {
@@ -70,7 +77,10 @@ class TableEditor {
   select(root, anchor, edge = anchor) {
     const b = this.block(root);
     const area = TableGrid.range(b, anchor, edge);
+    if (this.state?.root !== root) this.state?.root.classList.remove('grid-active');
+    root.classList.add('grid-active');
     this.state = { root, b, anchor, edge, area };
+    this.updateWidthLabel(b.widthPct ?? 100);
     if (this.multi) {
       for (const td of $$('[data-r]', root)) {
         const { r, c } = this.pos(td);
@@ -80,12 +90,12 @@ class TableEditor {
       for (const td of $$('.cell-on', root)) td.classList.remove('cell-on');
       this.slot(root, area.cells[0]).classList.add('cell-on');
     }
-    $('[data-grid=row]', root).disabled = b.rows.length >= TableGrid.maxRows;
-    $('[data-grid=col]', root).disabled = b.widths.length >= TableGrid.maxCols;
+    $('[data-grid=row]', this.tools).disabled = b.rows.length >= TableGrid.maxRows;
+    $('[data-grid=col]', this.tools).disabled = b.widths.length >= TableGrid.maxCols;
     root.classList.toggle('cell-range', this.multi);
-    $('[data-grid=merge]', root).disabled = !this.multi;
-    $('[data-grid=split]', root).disabled = !area.cells.some((p) => p.cell.rs > 1 || p.cell.cs > 1);
-    const even = $('[data-grid=even]', root);
+    $('[data-grid=merge]', this.tools).disabled = !this.multi;
+    $('[data-grid=split]', this.tools).disabled = !area.cells.some((p) => p.cell.rs > 1 || p.cell.cs > 1);
+    const even = $('[data-grid=even]', this.tools);
     even.disabled = b.widths.length === 1;
     even.title = area.c === area.right ? '모든 열 너비를 같게' : '선택한 열 너비를 같게';
     if (this.multi) {
@@ -127,6 +137,28 @@ class TableEditor {
       this.refresh(anchor, edge);
     } else if (action === 'row' || action === 'col') {
       this.change(action, action === 'row' ? area.bottom + 1 : area.right + 1, 1);
+    } else if (action === 'size') {
+      menu(btn, [
+        { h: '표 너비' },
+        ...[33, 50, 75, 100].map((pct) => ({
+          t: pct === 100 ? '100% · 본문 너비' : pct + '%',
+          on: (b.widthPct ?? 100) === pct,
+          fn: () => {
+            this.focus(root, anchor, 'end');
+            if (area.cells.length > 1) this.select(root, anchor, edge);
+            this.setWidth(pct);
+          },
+        })),
+        { sep: 1 },
+        {
+          t: '행 간격 좁게',
+          on: !!b.compact,
+          fn: () => {
+            b.compact = !b.compact;
+            this.refresh(anchor, edge);
+          },
+        },
+      ]);
     } else if (action === 'more') {
       const edit = (t, axis, index, d = 1) => ({
         t,
@@ -145,7 +177,7 @@ class TableEditor {
           {
             t: '셀 분할',
             ic: 'split',
-            off: $('[data-grid=split]', root).disabled,
+            off: $('[data-grid=split]', this.tools).disabled,
             fn: () => this.action('split'),
           },
           {
@@ -181,7 +213,12 @@ class TableEditor {
   // Keep a normal text selection inside one cell. Crossing a cell boundary
   // changes the gesture into a rectangular selection.
   pointer(e, root) {
-    if (e.button !== 0 || e.isPrimary === false || e.target.closest('.grid-tools')) return;
+    if (e.button !== 0 || e.isPrimary === false) return;
+    if (e.target.closest('.grid-edge')) {
+      e.preventDefault();
+      if (this.state?.root !== root || !root.contains(document.activeElement)) this.focus(root, { r: 0, c: 0 });
+      return this.resizeTable(e, root);
+    }
     const td = e.target.closest('[data-r]');
     if (!td) return;
     const spot = this.pos(td),
@@ -243,6 +280,41 @@ class TableEditor {
     document.addEventListener('pointercancel', done, opt);
     // A drag may focus a different cell. Only leaving the window cancels it.
     window.addEventListener('blur', done, { signal: control.signal });
+  }
+  updateWidthLabel(pct) {
+    $('[data-grid=size] span', this.tools).textContent = pct + '%';
+  }
+  setWidth(pct, preview = false) {
+    const { root, b } = this.state;
+    root.style.width = pct + '%';
+    this.updateWidthLabel(pct);
+    if (preview || (b.widthPct ?? 100) === pct) return;
+    if (pct === 100) delete b.widthPct;
+    else b.widthPct = pct;
+    this.ed.commit();
+  }
+  resizeTable(e, root) {
+    const original = this.state.b.widthPct ?? 100;
+    const { left, width } = root.parentElement.getBoundingClientRect();
+    const minimum = Math.min(width * 0.33, 132);
+    const start = root.getBoundingClientRect().right;
+    let pct = original;
+    root.classList.add('resizing');
+    if (e.isTrusted) e.target.setPointerCapture(e.pointerId);
+    this.track(
+      e,
+      (m) => {
+        m.preventDefault();
+        const pixels = Math.max(minimum, Math.min(width, start - left + m.clientX - e.clientX));
+        pct = Math.min(100, Math.ceil((100 * pixels) / width));
+        this.setWidth(pct, true);
+      },
+      (cancel) => {
+        root.classList.remove('resizing');
+        if (this.state?.root !== root || !root.isConnected) return;
+        this.setWidth(cancel ? original : pct);
+      },
+    );
   }
   resize(e, root, left) {
     const b = this.block(root),
@@ -389,17 +461,20 @@ class TableEditor {
         true,
       );
     on('pointerdown', (e, root) => this.pointer(e, root));
+    // The panel has one persistent toolbar, independent of table redraws.
+    this.tools.onmousedown = (e) => e.preventDefault();
+    this.tools.onclick = (e) => {
+      const btn = e.target.closest('[data-grid]');
+      if (btn && this.state?.root.isConnected) this.action(btn.dataset.grid, btn);
+    };
     on('mousedown', (e) => {
-      if (e.target.closest('.grid-tools,.grid-handle')) e.preventDefault();
+      if (e.target.closest('.grid-handle,.grid-edge')) e.preventDefault();
     });
     on('focusin', (e, root) => {
       if (e.target.matches('.cell-text')) this.select(root, this.pos(e.target));
     });
-    on('click', (e, root) => {
-      const btn = e.target.closest('[data-grid]');
-      if (btn) this.action(btn.dataset.grid, btn);
-    });
     on('dblclick', (e, root) => {
+      if (e.target.closest('.grid-edge')) return this.setWidth(100);
       const handle = e.target.closest('.grid-handle');
       if (!handle) return;
       const i = +handle.dataset.edge;
@@ -412,7 +487,7 @@ class TableEditor {
       e.preventDefault();
       e.stopPropagation();
       if (!td.classList.contains('cell-on') || this.state?.root !== root) this.focus(root, this.pos(td));
-      this.action('more', $('[data-grid=more]', root), [e.clientX, e.clientY]);
+      this.action('more', $('[data-grid=more]', this.tools), [e.clientX, e.clientY]);
     });
     on('keydown', (e) => {
       if (e.target.matches('.cell-text')) this.key(e);

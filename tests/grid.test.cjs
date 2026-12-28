@@ -7,7 +7,7 @@ const Rich = require('../src/ui/format.js');
 const pos = (r, c) => ({ r, c });
 
 test('백업 ZIP에서 병합, 열 너비와 인라인 코드가 유지된다', async () => {
-  const table = { id: 'table1', t: 'table', ...Grid.create() };
+  const table = { id: 'table1', t: 'table', ...Grid.create(), widthPct: 75, compact: true };
   table.rows[1][1].v = 'map.svg';
   Rich.format(table.rows[1][1], 'code', 0, 7);
   Grid.merge(table, Grid.range(table, pos(1, 0), pos(2, 1)));
@@ -19,6 +19,16 @@ test('백업 ZIP에서 병합, 열 너비와 인라인 코드가 유지된다', 
   const restored = await unpackBackup(zip, { mkDoc: () => ({}) });
   assert.deepEqual(restored.items, items);
   assert.ok(Grid.valid(restored.items[0].body[0]));
+});
+
+test('기존 표와 크기를 줄인 표를 모두 읽고 유효하지 않은 크기는 거부한다', () => {
+  const b = Grid.create();
+  assert.ok(Grid.valid(b));
+  assert.ok(Grid.valid({ ...b, widthPct: 33, compact: true }));
+  for (const widthPct of [-1, 0, 101, Infinity, '50%']) assert.equal(Grid.valid({ ...b, widthPct }), false);
+  assert.equal(Grid.valid({ ...b, compact: 'disabled' }), false);
+  const small = Grid.resize(b.widths, 0, 10, 150);
+  assert.ok(small[0] > small[1] && small[0] + small[1] === 2);
 });
 
 test('사각형 병합과 분할로 한글, 빈 칸, 줄바꿈과 인라인 서식을 보존한다', () => {

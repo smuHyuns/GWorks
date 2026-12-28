@@ -50,6 +50,60 @@ module.exports = async function checkTables() {
     !$('.edbar:not(.rangebar)').getClientRects().length && tool('row').getClientRects().length,
     'Table actions replace line tools',
   );
+  const tableRect = () => $('.grid-scroll table').getBoundingClientRect();
+  const headerFits = () => {
+    const bar = $('.grid-tools').getBoundingClientRect();
+    const header = $('.phd').getBoundingClientRect();
+    return (
+      bar.width > 0 &&
+      bar.top >= header.top &&
+      bar.bottom <= header.bottom &&
+      bar.left >= header.left &&
+      bar.right <= $('.pa').getBoundingClientRect().left
+    );
+  };
+  const gap = () => tableRect().top - $('.bks > .bk:first-child .prose').getBoundingClientRect().bottom;
+  const editingGap = gap();
+  check(editingGap >= 0 && editingGap <= 12 && headerFits(), 'No reserved toolbar row above the table');
+  $('#title').focus();
+  check(
+    !tool('size').getClientRects().length && gap() === editingGap,
+    'Leaving the table keeps body spacing stable',
+  );
+  cell(0, 0).focus();
+  const full = tableRect().width;
+  const rowHeight = cell(0, 0).parentElement.getBoundingClientRect().height;
+  const dragTable = (dx, cancel = false) => {
+    const edge = $('.grid-edge');
+    press(edge, 'pointerdown', { clientX: 800 });
+    press(edge, 'pointermove', { clientX: 800 + dx });
+    press(edge, cancel ? 'pointercancel' : 'pointerup', { clientX: 800 + dx });
+  };
+  const pickSize = (text) => {
+    tool('size').click();
+    $$('.pop button')
+      .find((btn) => btn.textContent.includes(text))
+      .click();
+  };
+  dragTable(-full / 4, true);
+  check(!block().widthPct && tableRect().width === full, 'Cancel whole table resize');
+  dragTable(-Math.round(full / 4));
+  check(
+    Math.abs(tableRect().width / full - 0.75) < 0.02 && block().widths.every((w) => w === 1),
+    'Resize without changing columns',
+  );
+  key('z', { ctrlKey: true });
+  check(!block().widthPct && tableRect().width === full, 'Undo drag as one edit');
+  key('z', { metaKey: true, shiftKey: true });
+  check(tableRect().width < full, 'Redo drag');
+  $('.grid-edge').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  check(tableRect().width === full && !block().widthPct, 'Double click restores full width');
+  pickSize('50%');
+  check(Math.abs(tableRect().width - full / 2) < 1 && block().widthPct === 50, 'Table width preset');
+  pickSize('행 간격 좁게');
+  check(block().compact && cell(0, 0).parentElement.getBoundingClientRect().height < rowHeight, 'Compact rows');
+  pickSize('100%');
+  check(block().compact && tableRect().width === full, 'Row density is independent of width');
   type('일정');
   key('Tab');
   type('경로');
@@ -142,6 +196,7 @@ module.exports = async function checkTables() {
   check(block().rows[4][0].v === '- 글\n한 줄' && note.body.length === 2, 'Cell input stays in table');
   pick(cell(1, 0), cell(1, 1));
   tool('merge').click();
+  pickSize('75%');
   check(
     toMd(note, false).includes('colspan="2"') &&
       toTxt(note, false).includes('서울역') &&
@@ -172,6 +227,10 @@ module.exports = async function checkTables() {
   type('/table');
   key('Enter');
   check($('.grid-wrap') && document.activeElement.matches('.cell-text'), 'Table in task side panel');
+  check(headerFits(), 'Table controls fit the side panel header');
+  const panelWidth = tableRect().width;
+  pickSize('33%');
+  check(Math.abs(tableRect().width - panelWidth * 0.33) < 2, 'Table shrinks in a narrow panel');
   const scroller = $('.grid-scroll');
   check(scroller.parentElement.clientWidth <= scroller.closest('.dl').clientWidth, 'Side panel fits table');
   go({ item: null }, true);

@@ -14,6 +14,9 @@ const TableGrid = ((rich) => {
   }
   function valid(b) {
     if (!Array.isArray(b.rows) || !Array.isArray(b.widths) || typeof b.header !== 'boolean') return false;
+    if (b.widthPct !== undefined && (!Number.isFinite(b.widthPct) || b.widthPct < 1 || b.widthPct > 100))
+      return false;
+    if (b.compact !== undefined && typeof b.compact !== 'boolean') return false;
     const n = b.rows.length,
       m = b.widths.length;
     if (!n || !m || n > maxRows || m > maxCols || b.widths.some((w) => !Number.isFinite(w) || w <= 0 || w > 1e6))
@@ -174,7 +177,8 @@ const TableGrid = ((rich) => {
     const next = widths.slice(),
       unit = pixels / widths.reduce((a, x) => a + x, 0);
     const pair = widths[left] + widths[left + 1],
-      min = Math.min(64 / unit, pair / 2);
+      minPixels = Math.min(64, Math.max(30, (pixels / widths.length) * 0.6)),
+      min = Math.min(minPixels / unit, pair / 2);
     next[left] = Math.max(min, Math.min(widths[left] + dx / unit, pair - min));
     next[left + 1] = pair - next[left];
     return next;

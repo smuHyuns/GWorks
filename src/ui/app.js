@@ -750,6 +750,7 @@ const IC = {
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11m6-11v11"/>',
   merge: '<path d="M4 9V4h16v5M4 15v5h16v-5M2 12h7m-3-3 3 3-3 3m16-3h-7m3-3-3 3 3 3"/>',
   split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M9 9l-3 3 3 3m6-6 3 3-3 3"/>',
+  width: '<path d="M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"/>',
   even: '<path d="M3 5v14M21 5v14M12 5v14M5 12h5m4 0h5"/>',
   code: '<path d="m8.500 7.500-5 4.500 5 4.500M15.500 7.500l5 4.500-5 4.500"/>',
   text: '<path d="M5 6.500h14M5 11h14M5 15.500h9"/>',
@@ -1606,7 +1607,7 @@ function renderPanel() {
     todoDraft = draft && it.kind === 'todo',
     imp = todoDraft && S.draftMode === 'import';
   const twinOf = it.conflictOf && S.items.get(it.conflictOf);
-  const head = `<header class="phd">${draft ? `<nav class="crumb"><span>${it.kind === 'todo' ? '새 할 일' : '새 프로젝트 업무'}</span></nav>` : crumbs(it)}<div class="pa">${!doc && it.kind === 'work' ? starBtn(it) : ''}${ib(S.route.full ? 'shrink' : 'grow', S.route.full ? '사이드 패널로 보기' : '전체 페이지로 보기', 'full', '', 'fullb')}${draft ? '' : ib('dots', '더 보기', 'menu', `data-id="${it.id}" aria-haspopup="menu"`)}${ib('x', '닫기 (Esc)', 'closeItem')}</div></header>`;
+  const head = `<header class="phd">${draft ? `<nav class="crumb"><span>${it.kind === 'todo' ? '새 할 일' : '새 프로젝트 업무'}</span></nav>` : crumbs(it)}${tableToolsHTML(it.id)}<div class="pa">${!doc && it.kind === 'work' ? starBtn(it) : ''}${ib(S.route.full ? 'shrink' : 'grow', S.route.full ? '사이드 패널로 보기' : '전체 페이지로 보기', 'full', '', 'fullb')}${draft ? '' : ib('dots', '더 보기', 'menu', `data-id="${it.id}" aria-haspopup="menu"`)}${ib('x', '닫기 (Esc)', 'closeItem')}</div></header>`;
   const mode = todoDraft
     ? `<div class="dmode">${seg(
         'dmode',
@@ -2657,11 +2658,12 @@ function closePop(all) {
     const p = pops.pop(),
       had = p.el.contains(document.activeElement) || document.activeElement === document.body;
     p.el.remove();
-    p.anchor?.removeAttribute?.('data-open');
+    // Contextual anchors may be visible only while the menu is open or focused.
     if (had)
       (p.anchor?.isConnected ? p.anchor : null)?.focus?.({ preventScroll: true }) ||
         p.anchor?.isConnected ||
         refocus(p.sig);
+    p.anchor?.removeAttribute?.('data-open');
     if (!all) break;
   }
 }
@@ -2989,7 +2991,7 @@ const toJson = (it, sub) => {
       ...(b.marks ? { 서식: b.marks } : {}),
       ...(b.style === 'check' ? { 완료: b.checked } : {}),
       ...(b.t === 'table'
-        ? { 머리글: b.header, 열너비: b.widths, 행: b.rows }
+        ? { 머리글: b.header, 표너비퍼센트: b.widthPct ?? 100, 좁은행: !!b.compact, 열너비: b.widths, 행: b.rows }
         : b.t === 'img'
           ? { 설명: b.cap }
           : { 내용: b.v }),
