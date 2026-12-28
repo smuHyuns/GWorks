@@ -67,7 +67,15 @@ ipcMain.once('gw:ready', async () => {
     const checkViews = require('./renderer.cjs');
     await win.webContents.executeJavaScript('(' + checkViews + ')()');
     console.log('Dashboard, project, search, media and restore checks passed');
-    await win.webContents.executeJavaScript('(' + require('./writing.cjs') + ')()');
+    // Keep CSS :focus testable even when CI runs this window in the background.
+    const debuggerClient = win.webContents.debugger;
+    debuggerClient.attach('1.3');
+    try {
+      await debuggerClient.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+      await win.webContents.executeJavaScript('(' + require('./writing.cjs') + ')()');
+    } finally {
+      debuggerClient.detach();
+    }
     console.log('Document and task editor checks passed');
     win.close();
   } catch (error) {

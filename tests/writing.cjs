@@ -21,13 +21,30 @@ module.exports = async function checkWriting() {
   const ed = editors.get(doc.id),
     body = () => doc.body,
     last = () => body().at(-1);
+  const hints = () =>
+    $$('#panel .prose').filter((el) => getComputedStyle(el, '::before').content.includes(el.dataset.placeholder));
+  check(hints().length === 0, 'An unfocused, empty document has no placeholder');
   ed.focus(last().id, 0);
+  check(hints()[0] === document.activeElement, 'Show a hint when editing an empty paragraph');
+  key('Enter');
+  key('Enter');
+  check(hints().length === 1 && hints()[0] === document.activeElement, 'Blank spacer lines stay clear');
+  $('#title').focus();
+  check(
+    !hints().length && body().length === 3 && body().every((b) => b.v === ''),
+    'Leaving the body preserves blank lines without hints',
+  );
+  ed.focus(last().id, 0);
+  key('Backspace');
+  key('Backspace');
   type('##');
+  check(!hints().length, 'Hide a hint as soon as typing starts');
   type(' ');
   type('오전 일정');
   check(last().level === 2 && $('.kind-h2 .prose')?.textContent === '오전 일정', 'Title shortcut');
   key('Enter');
   type('북촌 산책');
+  await new Promise(requestAnimationFrame);
   select(0, 2);
   await waitFor(() => $('[data-format="bold"]'));
   check($('[data-format="bold"]'), 'Floating toolbar');
@@ -186,6 +203,10 @@ module.exports = async function checkWriting() {
     work.body.length === 1 && work.body[0].v === '' && document.activeElement.matches('.prose'),
     'Deleting only task block leaves editable text',
   );
+  check(hints()[0] === document.activeElement, 'An empty task description shows a hint while focused');
+  $('.bk .grip').click();
+  check(!hints().length, 'Block selection hides the task hint');
+  key('Escape');
   key('z', { ctrlKey: true });
   check(JSON.stringify(work.body) === initialTask, 'Restore single task block');
   taskEd.focus(work.body[0].id, 'end');

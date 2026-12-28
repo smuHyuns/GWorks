@@ -8,7 +8,7 @@
   cursor: text;
   scroll-margin-block: 65px;
 }
-.prose:empty::before {
+.prose:focus:empty::before {
   content: attr(data-placeholder);
   color: var(--mut);
   pointer-events: none;

@@ -10,15 +10,15 @@
 
 ## 다운로드
 
-**v0.2.2** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.2.3** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/GWorks-0.2.2-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/GWorks-0.2.3-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.2) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.2/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.2.3) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.2.3/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
@@ -60,6 +60,8 @@
 | 형광펜 | `⌘ Shift H` | `Ctrl + Shift + H` |
 | 인라인 코드 | `⌘ E` | `Ctrl + E` |
 | 문자 서식 지우기 | `⌘ \` | `Ctrl + \` |
+
+문서와 업무 설명에서는 커서가 놓인 빈 칸에만 입력 안내가 나타납니다. 문단 사이에 간격을 두려고 만든 빈 줄은 그대로 비워 둘 수 있습니다.
 
 새 문단에서 `/`를 입력하면 블록 메뉴가 열립니다. `/콜아웃` 또는 `/callout`처럼 한글이나 영어로 검색하고 `↑`, `↓`로 이동한 뒤 `Enter`로 선택하세요. `Esc`를 누르면 입력한 글자를 남기고 메뉴만 닫습니다. `/토글`에서 제목을 쓰고 `Enter`를 누르면 접을 내용을 입력할 수 있습니다. `/날짜`, `/이미지`, `/파일`도 지원합니다.
 
