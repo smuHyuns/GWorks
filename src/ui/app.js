@@ -287,6 +287,12 @@ const urgentSets = () => {
 };
 
 const native = window.gworks;
+const updates = {
+  auto: LS.get('autoCheckUpdates', true) === true,
+  checking: false,
+  failed: false,
+  release: null,
+};
 const dirty = new Set(),
   gone = new Set();
 let saveT,
@@ -981,7 +987,7 @@ function renderSide() {
       return `<button type="button" data-a="nav" data-v="q" data-arg="${q}" class="${c ? 'cur' : ''}${q === nowQ ? ' now' : ''}" ${c ? 'aria-current="page"' : ''} title="${q === nowQ ? '이번 분기' : ''}" aria-label="${n}분기${q === nowQ ? ' (이번 분기)' : ''}, 업무와 할 일 ${qn(q)}개"><span>${n}분기</span><b>${qn(q)}</b></button>`;
     })
     .join('')}</div></section>
-  <nav class="low" aria-label="관리">${item('trash', 'trash', '휴지통', ix().trash.length, '휴지통 항목')}${item('prefs', 'gear', '설정 및 백업', null)}</nav>`;
+  <nav class="low" aria-label="관리">${item('trash', 'trash', '휴지통', ix().trash.length, '휴지통 항목')}${item('prefs', 'gear', '설정 및 백업' + (updates.release?.available ? '<i class="update-dot" role="img" aria-label="새 버전 있음"></i>' : ''), null)}</nav>`;
   if (html === lastSidebar) return;
   patch($('#side-in'), html);
   lastSidebar = html;
@@ -1062,6 +1068,81 @@ function calGrid(ym, act, deco, sel) {
 }
 const monthNav = (ym, act) =>
   `<div class="mn"><b>${+ym.slice(0, 4)}년 ${+ym.slice(5)}월</b>${ib('left', '이전 달', act, 'data-v="-1"')}${ib('right', '다음 달', act, 'data-v="1"')}</div>`;
+
+function signingNotice() {
+  if (updates.platform === 'darwin')
+    return 'Mac용 앱은 로컬 서명만 적용했고 Apple 공증을 받지 않아 macOS가 실행을 차단할 수 있습니다.';
+  if (updates.platform === 'win32')
+    return 'Windows 설치 파일에 코드 서명이 없어 게시자 확인 또는 SmartScreen 경고가 표시될 수 있습니다.';
+  return '설치 파일에 배포용 서명이 없어 실행 시 보안 경고가 표시될 수 있습니다.';
+}
+
+function updateSettings() {
+  const { version, checking, failed, auto, release } = updates;
+  let status = '';
+  if (checking) status = 'GitHub에서 새 버전을 확인하고 있습니다.';
+  else if (failed) status = '버전을 확인하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 시도하세요.';
+  else if (release?.available) {
+    status = `<strong>새 버전(v${esc(release.latest)})이 있습니다.</strong>`;
+    if (!release.installer) status += ' 이 기기용 설치 파일은 GitHub 릴리스에서 확인하세요.';
+  } else if (release) {
+    status = release.latest === version
+      ? '최신 버전을 사용하고 있습니다.'
+      : `현재 버전이 최신 공개 버전(v${esc(release.latest)})보다 높습니다.`;
+  }
+  return `<section class="update-settings" aria-labelledby="update-heading">
+    <div class="update-head">
+      <h2 id="update-heading">앱 업데이트 <span>v${esc(version)}</span></h2>
+      <button type="button" class="btn sm" data-a="checkUpdates" ${checking ? 'disabled' : ''}>${checking ? '확인 중…' : '업데이트 확인'}</button>
+    </div>
+    <label class="cb"><input type="checkbox" class="ck" data-c="autoCheckUpdates" ${auto ? 'checked' : ''}>앱 실행 시 GitHub에서 새 버전 자동 확인</label>
+    <div class="update-status" role="status">${status}</div>
+    <div class="update-notice">${ic('warn')}<span>${signingNotice()}</span></div>
+    ${!checking && (release?.available || failed) ? `<div class="acts">
+      ${release?.installer ? `<button type="button" class="btn pri" data-a="downloadUpdate">${ic('in')}설치 파일 받기</button>` : ''}
+      <button type="button" class="btn" data-a="openRelease">${ic('grow')}${release?.installer ? '변경 사항 보기' : 'GitHub 릴리스 열기'}</button>
+    </div>` : ''}
+  </section>`;
+}
+
+async function checkUpdates(automatic = false) {
+  if (updates.checking) return;
+  const hadUpdate = !!updates.release?.available;
+  updates.checking = true;
+  if (S.route.view === 'prefs') renderMain();
+  updates.release = await native.checkForUpdates().catch(() => null);
+  updates.failed = !updates.release;
+  updates.checking = false;
+  if (hadUpdate !== !!updates.release?.available) renderSide();
+  if (S.route.view === 'prefs') renderMain();
+  else if (updates.release?.available && (!automatic || updates.auto)) {
+    toast(`GWorks v${updates.release.latest} 업데이트가 있습니다.`, {
+      label: '자세히 보기',
+      fn: () => go({ view: 'prefs', item: null }),
+    });
+  }
+}
+
+async function openUpdatePage(download) {
+  const release = updates.release;
+  if (download) {
+    if (!release?.installer) return;
+    const confirmed = await ask({
+      title: `GWorks v${release.latest} 설치 파일을 받을까요?`,
+      body: `<p>${signingNotice()}</p>
+        <p>공식 GitHub 저장소(smuHyuns/GWorks)에서 <b>${esc(release.installer)}</b> 파일을 받습니다. 출처가 다르면 실행하지 마세요.</p>
+        <p>자동 저장을 확인하고 GWorks를 종료한 뒤 ${updates.platform === 'darwin' ? 'DMG를 열어 응용 프로그램 폴더의 GWorks를 교체하세요.' : 'EXE를 실행해 기존 설치 폴더를 선택하세요.'}</p>`,
+      ok: '브라우저에서 받기',
+    });
+    if (!confirmed) return;
+  }
+  try {
+    if (download) await native.downloadUpdate(release.latest);
+    else await native.openRelease();
+  } catch {
+    toast('브라우저를 열지 못했습니다. 기본 브라우저 설정을 확인하세요.', null, true);
+  }
+}
 
 const V = {
   dash() {
@@ -1438,6 +1519,7 @@ const V = {
     return `<header class="vh"><h1>설정 및 백업</h1></header><div class="pad narrow set">
     <section class="safe ${ok ? '' : 'bad'}">${ic(ok ? 'done' : 'warn')}<div><h2>${ok ? '이 기기에 자동으로 저장하고 있습니다' : '저장하지 못했습니다'}</h2><p>${ok ? '업무와 첨부파일은 로컬 파일에만 저장됩니다. 다른 기기와 자동으로 동기화되지 않습니다.' : esc(S.saveWhy) + ' 지금 ZIP으로 내보내면 내용을 지킬 수 있습니다.'}</p><p class="mut">마지막 백업: ${last ? fDw(ymd(new Date(last))) : '아직 없음'}</p></div></section>
     <section class="theme-settings"><h2>화면 모드</h2><div class="seg" role="group" aria-label="화면 모드">${['light', 'dark'].map((mode) => `<button type="button" data-theme-choice="${mode}" aria-pressed="${mode === themeMode()}">${themeIcon(mode)}${mode === 'light' ? '라이트' : '다크'}</button>`).join('')}</div></section>
+    ${updateSettings()}
     <dl class="cnts">${['프로젝트', '프로젝트 업무', '할 일', '문서'].map((k) => `<div><dd>${c[k]}</dd><dt>${k}${k === '프로젝트' && arcN ? ` (보관 ${arcN}개 포함)` : ''}</dt></div>`).join('')}</dl>
     <section class="storage"><h2>로컬 저장 폴더</h2>
     <p>새 폴더로 데이터를 복사하거나 기존 gworks.sqlite가 있는 폴더를 열 수 있습니다. 원본은 그대로 남습니다.</p>
@@ -3693,6 +3775,9 @@ const A = {
     }
   },
   retry: flush,
+  checkUpdates: () => checkUpdates(),
+  openRelease: () => openUpdatePage(false),
+  downloadUpdate: () => openUpdatePage(true),
   showFolder: () => native.showFolder(),
   switchFolder: () => switchData(() => native.switchFolder(), '저장 폴더를 변경했습니다.'),
   exportZip: doExport,
@@ -3885,6 +3970,10 @@ const A = {
 };
 /* 체크, 파일 고르기 */
 const C = {
+  autoCheckUpdates: (el) => {
+    updates.auto = el.checked;
+    LS.set('autoCheckUpdates', updates.auto);
+  },
   check: (el) => {
     checkTodo(get(el.dataset.id), el.checked);
     render();
@@ -4277,6 +4366,7 @@ const menuGo = (n) => {
 
 async function start() {
   loadWorkspace(await native.read());
+  Object.assign(updates, await native.updateInfo());
   const r = fromHash(location.hash) ||
     fromHash(LS.get('route', '') || '') || { view: 'dash', arg: null, item: null, full: false };
   if (r.item && !get(r.item)) r.item = null;
@@ -4339,6 +4429,7 @@ async function start() {
     if (!saved) $('#app').inert = false;
     return saved;
   });
+  if (updates.auto) checkUpdates(true);
 }
 start().catch((e) => {
   document.body.replaceChildren();

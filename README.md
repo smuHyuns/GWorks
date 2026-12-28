@@ -10,18 +10,28 @@
 
 ## 다운로드
 
-**v0.3.2** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
+**v0.3.3** · 설치 파일에는 앱 실행에 필요한 구성 요소가 포함되어 있습니다.
 
 | 운영체제 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
-| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/GWorks-0.3.2-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
+| macOS 13 이상 · Apple Silicon | **[Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.3/GWorks-0.3.3-mac-arm64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| macOS 13 이상 · Intel | **[Intel Mac용 DMG 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.3/GWorks-0.3.3-mac-x64.dmg)** | DMG를 열고 GWorks를 응용 프로그램 폴더로 옮기세요. |
+| Windows · x64 | **[Windows용 EXE 받기](https://github.com/smuHyuns/GWorks/releases/download/v0.3.3/GWorks-0.3.3-windows-x64.exe)** | EXE를 실행하고 설치할 폴더를 고르세요. |
 
-[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.3.2) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.3.2/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
+[릴리스 노트](https://github.com/smuHyuns/GWorks/releases/tag/v0.3.3) · [SHA-256 체크섬](https://github.com/smuHyuns/GWorks/releases/download/v0.3.3/SHA256SUMS.txt) · [소스에서 실행하기](#소스에서-실행하기)
 
 > [!NOTE]
 > Mac 버전은 로컬 서명만 적용했고 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 운영체제가 실행을 제한하거나 경고를 표시할 수 있습니다.
+
+## 앱 업데이트 확인하기
+
+GWorks **v0.3.3부터** **설정 및 백업 → 앱 업데이트**에서 현재 버전을 보고 **업데이트 확인**을 누를 수 있습니다. 이전 버전에서는 이 기능이 포함된 앱을 한 번 직접 설치해야 합니다.
+
+기본적으로 앱을 열 때 [GitHub의 최신 정식 릴리스](https://github.com/smuHyuns/GWorks/releases/latest)를 확인합니다. 새 버전이 있으면 알림과 함께 **설정 및 백업** 옆에 빨간 점이 나타납니다. **앱 실행 시 GitHub에서 새 버전 자동 확인**을 끄면 이 기기에서는 버튼을 누를 때만 확인합니다. 조회할 때 업무, 문서, 첨부파일이나 저장 경로를 전송하지 않습니다. 인터넷 연결이 없어도 작업을 계속할 수 있습니다.
+
+1. **변경 사항 보기**로 릴리스 내용을 읽고 **설치 파일 받기**를 누르세요. 기기에 맞는 파일을 찾지 못하면 **GitHub 릴리스 열기**로 배포 파일 목록을 확인하세요.
+2. 서명 안내와 파일 이름을 확인한 뒤 **브라우저에서 받기**를 누르세요. 공식 저장소는 `smuHyuns/GWorks`입니다. 출처가 불분명하거나 파일의 SHA-256 값이 해당 릴리스의 `SHA256SUMS.txt`와 다르면 실행하지 마세요.
+3. **자동저장됨**을 확인하고 GWorks를 종료하세요. Mac에서는 DMG를 열어 응용 프로그램 폴더의 GWorks를 교체하고 Windows에서는 EXE를 실행해 기존 설치 폴더를 선택하세요. 파일 다운로드와 설치는 자동으로 진행되지 않습니다.
 
 ## 오늘 할 일 추가하기
 
@@ -192,6 +202,7 @@ Mac용 DMG는 macOS에서 빌드하세요. 결과물은 `release/`에 생성됩�
 ## 구성
 
 - `src/main.cjs`에서 창, 파일 선택, 데이터 경로를 관리합니다.
+- `src/updates.cjs`에서 정식 버전을 비교하고 이 기기에 맞는 GitHub 릴리스 파일을 찾습니다.
 - `src/preload.cjs`에서 화면이 사용할 수 있는 기능만 노출합니다.
 - `src/store.cjs`에서 SQLite에 업무·파일을 저장하고 백업으로 전환합니다.
 - `src/ui/`에 대시보드, 편집기, ZIP 처리와 화면 스타일이 있습니다.

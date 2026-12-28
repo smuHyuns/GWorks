@@ -3,6 +3,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (name) => (arg) => ipcRenderer.invoke('gw:' + name, arg);
 contextBridge.exposeInMainWorld('gworks', {
+  updateInfo: call('updateInfo'),
+  checkForUpdates: call('checkForUpdates'),
+  openRelease: call('openRelease'),
+  downloadUpdate: call('downloadUpdate'),
   read: call('read'),
   save: call('save'),
   getFile: call('getFile'),

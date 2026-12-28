@@ -7,6 +7,8 @@ const os = require('node:os');
 const { Workspace } = require('../src/store.cjs');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gworks-bench-'));
 app.setPath('userData', profile);
+// Keep startup independent of GitHub and connection speed.
+global.fetch = async () => Response.json({ tag_name: 'v0.0.0', draft: false, prerelease: false, assets: [] });
 const folder = path.join(profile, 'data');
 fs.mkdirSync(folder);
 

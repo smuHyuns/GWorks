@@ -1,12 +1,31 @@
 'use strict';
 // Launch the unmodified desktop app with a disposable local profile.
 // The renderer signals readiness only after its first storage read and render.
-const { app, ipcMain, BrowserWindow, nativeImage } = require('electron');
+const { app, ipcMain, BrowserWindow, nativeImage, shell } = require('electron');
+const { once } = require('node:events');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gworks-test-'));
 app.setPath('userData', dir);
+// Exercise real update IPC without depending on GitHub or launching the user's browser.
+let checks = 0;
+const opened = [];
+shell.openExternal = async (url) => opened.push(url);
+global.fetch = async () => {
+  checks++;
+  if (checks === 2) throw new Error('Offline');
+  return Response.json({
+    tag_name: 'v' + (checks === 1 ? '99.0.0' : require('../package.json').version),
+    draft: false,
+    prerelease: false,
+    assets: ['mac-arm64.dmg', 'mac-x64.dmg', 'windows-x64.exe'].map((file) => ({
+      name: 'GWorks-99.0.0-' + file,
+      state: 'uploaded',
+    })),
+  });
+};
 const { Workspace } = require('../src/store.cjs');
 const folder = path.join(dir, 'data');
 fs.mkdirSync(folder);
@@ -64,6 +83,16 @@ ipcMain.once('gw:ready', async () => {
     }
     if (alpha(32, 32) < 240) throw new Error('The app icon is missing its paper and G');
     console.log('App icon transparency passed');
+    const checkUpdates = require('./updates-ui.cjs');
+    await win.webContents.executeJavaScript('(' + checkUpdates + ')(true)');
+    assert.equal(checks, 1);
+    assert.deepEqual(opened, ['https://github.com/smuHyuns/GWorks/releases/tag/v99.0.0']);
+    const ready = once(ipcMain, 'gw:ready');
+    win.webContents.reload();
+    await ready;
+    await win.webContents.executeJavaScript('(' + checkUpdates + ')(false)');
+    assert.equal(checks, 3);
+    console.log('Update notice, opt-out, offline and retry checks passed');
     const checkViews = require('./renderer.cjs');
     await win.webContents.executeJavaScript('(' + checkViews + ')()');
     console.log('Dashboard, project, search, media and restore checks passed');

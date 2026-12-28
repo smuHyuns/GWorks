@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Workspace, FILE_NAME } = require('./store.cjs');
+const { createUpdates } = require('./updates.cjs');
 
 const page = path.join(__dirname, 'ui', 'index.html');
 const pageURL = pathToFileURL(page).href;
@@ -118,6 +119,12 @@ function trusted(e) {
 
 function registerIPC() {
   const actions = {
+    ...createUpdates({
+      version: app.isPackaged ? app.getVersion() : require('../package.json').version,
+      platform: process.platform,
+      arch: isMac && app.runningUnderARM64Translation ? 'arm64' : process.arch,
+      openExternal: (url) => shell.openExternal(url),
+    }),
     read: () => db.read(),
     save: (data) => db.save(data),
     putFile: (data) => db.putFile(data),
